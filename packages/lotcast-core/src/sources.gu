@@ -18,6 +18,10 @@ import "window.gu"
 #   absent-proven  verified pulses show no pulse arrived in the window (an empty value, status 0)
 #   absent-live    the chain has nothing after t0 yet and the check was made after the window
 #                  (an empty value, status 0; the verifier repeats the live check)
+#   unreachable    the service could not get an answer from the source until its window and a grace
+#                  period had passed (an empty value, status 0). Nothing in the receipt proves it, so
+#                  the verifier owes a live check: if the chain had a pulse in the window after all,
+#                  the receipt fails, so leaving a source out can never change an outcome unseen
 
 pub record SourceResult:
     id: Text
@@ -31,7 +35,7 @@ fn source_error(message: Text) -> StdError:
 pub fn status_code(status: Text) -> Int:
     if status == "present":
         return 1
-    if status == "absent-proven" or status == "absent-live":
+    if status == "absent-proven" or status == "absent-live" or status == "unreachable":
         return 0
     return 2
 
@@ -66,6 +70,23 @@ fn int_member(j: Json, key: Text) -> Result[Int, StdError]:
 fn finish(id: Text, status: Text, value: Bytes, evidence: Json) -> Result[SourceResult, StdError]:
     return Ok(SourceResult(id, status, value, evidence))
 
+# A requested source the service gave up on at `checked_at` because it would not answer; `problem`
+# says what went wrong the last time it was asked.
+pub fn unreachable(id: Text, checked_at: Int, problem: Text) -> SourceResult:
+    var evidence = json_object()
+    set evidence = json_set(evidence, "status", json_text("unreachable"))
+    set evidence = json_set(evidence, "checked_at", json_int(checked_at))
+    set evidence = json_set(evidence, "problem", json_text(problem))
+    return SourceResult(id, "unreachable", bytes_from_ints([]), evidence)
+
+# The offline half of an unreachable claim: it was made only after the window and the grace period.
+# The live half (resolve.gu, live_recheck) asks the chain whether it had a pulse in the window.
+fn check_unreachable(id: Text, t0: Int, w: Int, evidence: Json) -> Result[SourceResult, StdError]:
+    let checked_at = int_member(evidence, "checked_at")?
+    if checked_at < t0 + w + unreachable_grace_seconds():
+        return Err(source_error("the source was marked unreachable before its window and the grace period had passed"))
+    return finish(id, "unreachable", bytes_from_ints([]), evidence)
+
 # ---------------------------------------------------------------- NIST beacon 2.0
 
 fn nist_pulse(evidence: Json, key: Text) -> Result[NistPulse, StdError]:
@@ -85,6 +106,8 @@ fn nist_ok(p: NistPulse, pem: Text) -> Result[Bool, StdError]:
 # `w` is the window in seconds (nist_window for the real rule; tests choose their own).
 pub fn check_nist_with(t0: Int, w: Int, evidence: Json) -> Result[SourceResult, StdError]:
     let status = text_member(evidence, "status")?
+    if status == "unreachable":
+        return check_unreachable("nist-beacon-2", t0, w, evidence)
     let pem = text_member(evidence, "certificate_pem")?
     if status == "absent-live":
         let latest = nist_pulse(evidence, "latest")?
@@ -101,7 +124,7 @@ pub fn check_nist_with(t0: Int, w: Int, evidence: Json) -> Result[SourceResult, 
         set expected = "gap"
     else:
         if status != "present":
-            return Err(source_error("a NIST source is present, absent-proven or absent-live"))
+            return Err(source_error("a NIST source is present, absent-proven, absent-live or unreachable"))
     let next = nist_pulse(evidence, next_key)?
     let previous = nist_pulse(evidence, previous_key)?
     var previous_pem = pem
@@ -142,6 +165,8 @@ fn chain_of(evidence: Json, pinned: Text) -> Result[TwineRecord, StdError]:
 
 pub fn check_curby_rng_with(t0: Int, w: Int, evidence: Json) -> Result[SourceResult, StdError]:
     let status = text_member(evidence, "status")?
+    if status == "unreachable":
+        return check_unreachable("curby-rng", t0, w, evidence)
     let chain = chain_of(evidence, curby_rng_chain())?
     if status == "absent-live":
         let latest = twine_rec(evidence, "latest")?
@@ -158,7 +183,7 @@ pub fn check_curby_rng_with(t0: Int, w: Int, evidence: Json) -> Result[SourceRes
         set expected = "gap"
     else:
         if status != "present":
-            return Err(source_error("a CURBy-RNG source is present, absent-proven or absent-live"))
+            return Err(source_error("a CURBy-RNG source is present, absent-proven, absent-live or unreachable"))
     let next = twine_rec(evidence, next_key)?
     let previous = twine_rec(evidence, "previous")?
     let randomness = curby_rng_randomness(chain, next, previous)?
@@ -273,6 +298,8 @@ fn pulses_of(evidence: Json) -> Result[List[TwineRecord], StdError]:
 
 pub fn check_curby_q_with(t0: Int, w: Int, evidence: Json) -> Result[SourceResult, StdError]:
     let status = text_member(evidence, "status")?
+    if status == "unreachable":
+        return check_unreachable("curby-q", t0, w, evidence)
     let chain = chain_of(evidence, curby_q_chain())?
     if status == "absent-live":
         let checked_at = int_member(evidence, "checked_at")?
@@ -295,7 +322,7 @@ pub fn check_curby_q_with(t0: Int, w: Int, evidence: Json) -> Result[SourceResul
             return Err(source_error("the CURBy-Q pulses do not prove absent-live (" + live + ")"))
         return finish("curby-q", "absent-live", bytes_from_ints([]), evidence)
     if status != "present" and status != "absent-proven":
-        return Err(source_error("a CURBy-Q source is present, absent-proven or absent-live"))
+        return Err(source_error("a CURBy-Q source is present, absent-proven, absent-live or unreachable"))
     let pulses = pulses_of(evidence)?
     var rows: List[QRow] = []
     var i = 0

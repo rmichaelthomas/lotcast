@@ -454,6 +454,51 @@ fn test_watcher_completes_when_a_source_had_no_pulse_in_its_window() -> Unit:
     let n = unwrap(watch_once(w.store, w.origin, w.public, 1795556040, fake_drand, fake_absent, fake_build))
     assert(n == 1)
 
+fn fake_down(id: Text, t0: Int) -> Result[SourceResult, StdError]:
+    return Err(std_error("E_LOTCAST_FETCH", "the pulse could not be fetched"))
+
+# Records each other source's status in the receipt, so a test can see what the builder was given.
+fn fake_build_statuses(request: DrawRequest, log_part: Json, promise: Text, drand: DrandRound, others: List[SourceResult], key: Bytes) -> Result[Json, StdError]:
+    var r = json_object()
+    for o in others:
+        set r = json_set(r, o.id, json_text(o.status))
+    return Ok(r)
+
+fn t0_of_draw(store: Store, id: Text) -> Int:
+    return json_as_int(json_get(unwrap(store_get_draw(store, id)), "deadline"))
+
+fn test_watcher_keeps_waiting_on_a_source_that_will_not_answer_until_the_grace_period_ends() -> Unit:
+    let base = request_n(36)
+    let r = DrawRequest(base.tradition, base.method, base.options, 0, bytes_from_ints([]), ["curby-rng", "drand-quicknet"], 0, base.client_nonce, bytes_from_ints([]))
+    let w = anchored_store(r)
+    let id = draw_id(unwrap(entry_hash(r)))
+    let t0 = t0_of_draw(w.store, id)
+    let n = unwrap(watch_once(w.store, w.origin, w.public, t0 + 180 + 599, fake_drand, fake_down, fake_build_statuses))
+    assert(n == 0)
+    let waiting = json_get(unwrap(store_get_json(w.store, "status/" + id + ".json")), "waiting_on")
+    assert(json_as_text(json_get(unwrap(json_index_safe(waiting, 0)), "source")) == "curby-rng")
+
+fn test_watcher_finishes_without_a_source_that_will_not_answer_and_marks_it_unreachable() -> Unit:
+    let base = request_n(37)
+    let r = DrawRequest(base.tradition, base.method, base.options, 0, bytes_from_ints([]), ["curby-rng", "drand-quicknet", "nist-beacon-2"], 0, base.client_nonce, bytes_from_ints([]))
+    let w = anchored_store(r)
+    let id = draw_id(unwrap(entry_hash(r)))
+    let t0 = t0_of_draw(w.store, id)
+    let n = unwrap(watch_once(w.store, w.origin, w.public, t0 + 180 + 600, fake_drand, fake_down, fake_build_statuses))
+    assert(n == 1)
+    let receipt = unwrap(store_get_json(w.store, "receipts/" + id + ".json"))
+    assert(json_as_text(json_get(receipt, "curby-rng")) == "unreachable")
+    assert(json_as_text(json_get(receipt, "nist-beacon-2")) == "unreachable")
+    assert(json_as_text(json_get(receipt, "curby-q")) == "not-requested")
+
+fn test_watcher_never_gives_up_on_a_source_whose_window_is_still_open() -> Unit:
+    let base = request_n(38)
+    let r = DrawRequest(base.tradition, base.method, base.options, 0, bytes_from_ints([]), ["curby-rng", "drand-quicknet"], 0, base.client_nonce, bytes_from_ints([]))
+    let w = anchored_store(r)
+    let id = draw_id(unwrap(entry_hash(r)))
+    let n = unwrap(watch_once(w.store, w.origin, w.public, t0_of_draw(w.store, id) + 5000, fake_drand, fake_open_window, fake_build_statuses))
+    assert(n == 0)
+
 fn test_watcher_does_not_serve_a_receipt_that_fails_its_own_check() -> Unit:
     let r = request_n(35)
     let w = anchored_store(r)

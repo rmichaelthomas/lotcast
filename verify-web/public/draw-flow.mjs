@@ -33,17 +33,31 @@ export function makeVm(run, modules, artifact, steps = STEPS) {
   };
 }
 
-// What the visitor can be told from a view: how far along the draw is.
+// The names the page uses for the sources it waits on.
+export const SOURCE_NAMES = { 'drand-quicknet': 'drand', 'nist-beacon-2': 'NIST', 'curby-rng': 'CURBy' };
+
+// While any of these is waited on, no random source is in yet: the service asks the other sources only
+// once the anchor time has passed and the drand round is in, and names only what it is stuck on.
+const BEFORE_SOURCES = ['log', 'anchor', 'anchor-time', 'not-before', 'drand-quicknet'];
+
+// What the visitor can be told from a view: how far along the draw is, and which sources are still
+// out. The service lists only what holds the draw up, so the count is worked out from that: nothing
+// is in until drand is, and after that every requested source not listed is in.
 export function progress(view) {
   const waiting = Array.isArray(view?.waiting_on) ? view.waiting_on : [];
   const on = (source) => waiting.some((w) => w.source === source);
-  const stillOut = new Set(waiting.map((w) => w.source).filter((s) => LIVE_SOURCES.includes(s)));
   const done = view?.status === 'complete';
+  const beforeSources = BEFORE_SOURCES.some(on);
+  const stillOut = LIVE_SOURCES.filter((s) => s !== 'drand-quicknet' && on(s));
+  let sourcesIn = LIVE_SOURCES.length - stillOut.length;
+  if (beforeSources) sourcesIn = 0;
+  if (done) sourcesIn = LIVE_SOURCES.length;
   return {
     logged: done || !on('log'),
     stamped: done || (!on('log') && !on('anchor')),
-    sourcesIn: done ? 3 : 3 - stillOut.size,
-    sourcesTotal: 3,
+    sourcesIn,
+    sourcesTotal: LIVE_SOURCES.length,
+    waitingOn: done || beforeSources ? [] : stillOut.map((s) => SOURCE_NAMES[s]),
     done,
   };
 }

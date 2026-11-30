@@ -230,8 +230,10 @@ fn sources_listing_problem(request: DrawRequest) -> Text:
 pub record Checked:
     values: List[SourceValue]
     live: List[Text]
+    unreached: List[Text]
 
-# Step 4: every requested source proves its status; returns the seed inputs and the absent-live ids.
+# Step 4: every requested source proves its status; returns the seed inputs, the absent-live ids and
+# the unreachable ids (both owe a live check).
 fn check_sources(receipt: Json, request: DrawRequest, t0: Int) -> Result[Checked, Text]:
     let listed = field_json(receipt, "sources")?
     if not is_array(listed):
@@ -244,6 +246,7 @@ fn check_sources(receipt: Json, request: DrawRequest, t0: Int) -> Result[Checked
         return Err("the receipt's sources are not exactly the requested sources, in seed order")
     var values: List[SourceValue] = []
     var live: List[Text] = []
+    var unreached: List[Text] = []
     var at = 0
     for id in source_ids():
         if not wanted(request, id):
@@ -271,7 +274,9 @@ fn check_sources(receipt: Json, request: DrawRequest, t0: Int) -> Result[Checked
                 set values = list_push(values, source_value(checked))
                 if checked.status == "absent-live":
                     set live = list_push(live, id)
-    return Ok(Checked(values, live))
+                if checked.status == "unreachable":
+                    set unreached = list_push(unreached, id)
+    return Ok(Checked(values, live, unreached))
 
 fn verify_anchored_inner(receipt: Json, operator_key: Bytes, pins: List[TsaPin], check_question: Bool, question: Text, salt: Bytes) -> Verdict:
     if not is_object(receipt):
@@ -364,8 +369,16 @@ fn verify_anchored_inner(receipt: Json, operator_key: Bytes, pins: List[TsaPin],
         if question_commit(question, salt) != request.question_commit:
             return invalid(6, "the question and salt do not match the commitment")
     let none: List[Int] = []
-    if len(unwrap(checked).live) > 0:
-        return Verdict("verified-pending-live", 0, "Every check passed offline except the live check of: " + text_join(unwrap(checked).live, ", ") + ". Those sources had no pulse after t0 when the receipt was made; repeat the check against the live chain.", none)
+    var owed = unwrap(checked).live
+    for id in unwrap(checked).unreached:
+        set owed = list_push(owed, id)
+    if len(owed) > 0:
+        var why = ""
+        if len(unwrap(checked).live) > 0:
+            set why = why + " " + text_join(unwrap(checked).live, ", ") + " had no pulse after t0 when the receipt was made."
+        if len(unwrap(checked).unreached) > 0:
+            set why = why + " " + text_join(unwrap(checked).unreached, ", ") + " could not be reached when the receipt was made, so the draw went ahead without it; the live check fails the receipt if it had a pulse for this draw after all."
+        return Verdict("verified-pending-live", 0, "Every check passed offline except the live check of: " + text_join(owed, ", ") + "." + why + " Repeat the check against the live chain.", none)
     return Verdict("verified", 0, "Every step passed offline: the request was in the signed log, stamped by two time-stamp authorities before the beacons' pulses, and the outcome follows from the seed.", none)
 
 pub fn verify_anchored(receipt: Json, operator_key: Bytes, pins: List[TsaPin]) -> Verdict:

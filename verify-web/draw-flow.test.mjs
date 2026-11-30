@@ -119,7 +119,7 @@ test('polling reports progress then verifies', async () => {
   const seen = [];
   const out = await pollDraw(fixturePending(), deps, (p) => seen.push(p));
   assert.deepEqual(seen.map((p) => [p.logged, p.stamped, p.sourcesIn, p.done]), [
-    [false, false, 3, false], [true, false, 3, false], [true, true, 1, false], [true, true, 3, true],
+    [false, false, 0, false], [true, false, 0, false], [true, true, 1, false], [true, true, 3, true],
   ]);
   assert.equal(out.verdict.verdict, 'verified');
   assert.equal(out.outcome.hexagram, 35);
@@ -201,7 +201,7 @@ test('a changed receipt in a complete view is untrusted', async () => {
 });
 
 test('progress reads waiting_on', () => {
-  assert.deepEqual(progress({ status: 'pending', waiting_on: [] }), { logged: true, stamped: true, sourcesIn: 3, sourcesTotal: 3, done: false });
+  assert.deepEqual(progress({ status: 'pending', waiting_on: [] }), { logged: true, stamped: true, sourcesIn: 3, sourcesTotal: 3, waitingOn: [], done: false });
   assert.equal(progress({ status: 'complete', waiting_on: [] }).done, true);
 });
 
@@ -308,4 +308,19 @@ test('records older than seven days are dropped on load', () => {
   store.setItem(PENDING_KEY, JSON.stringify({ ...fixturePending(), startedAt: 0 }));
   assert.equal(resumePending(store, WEEK + 1), null);
   assert.equal(store.getItem(PENDING_KEY), null);
+});
+
+test('the source count only goes up as the draw moves on', () => {
+  const at = (...sources) => progress({ status: 'pending', waiting_on: sources.map((source) => ({ source, detail: '' })) });
+  const stages = [
+    at('anchor-time'),
+    at('not-before'),
+    at('drand-quicknet'),
+    at('nist-beacon-2', 'curby-rng'),
+    at('curby-rng'),
+    at('internal-check'),
+    progress({ status: 'complete', waiting_on: [] }),
+  ];
+  assert.deepEqual(stages.map((p) => p.sourcesIn), [0, 0, 0, 1, 2, 3, 3]);
+  assert.deepEqual(stages.map((p) => p.waitingOn), [[], [], [], ['CURBy', 'NIST'], ['CURBy'], [], []]);
 });

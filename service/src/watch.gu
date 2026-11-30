@@ -9,7 +9,8 @@ import "store.gu"
 
 # The watcher: completes anchored draws. For each draw whose epoch has an anchor it waits until the
 # anchor time t0 = max(deadline, not_before) has passed and each requested source has a pulse or its
-# window has closed, builds the receipt (the builder verifies it before returning it), and writes
+# window has closed (a source that still will not answer once its window and the grace period have
+# passed is marked unreachable, so an outage cannot hold a draw forever), builds the receipt (the builder verifies it before returning it), and writes
 # `receipts/<id>.json`. Until then `status/<id>.json` says what the draw is waiting on. Resolvers and
 # the builder are parameters so tests run offline; one fetch per source and t0 serves every draw
 # that shares them.
@@ -133,7 +134,10 @@ pub fn watch_once(store: Store, origin: Text, operator_key: Bytes, now: Int, dra
                                 if is_ok(got):
                                     set source_cache = map_set(source_cache, key, unwrap(got))
                                 else:
-                                    set waiting = json_push(waiting, waiting_item(sid, source_problem(got)))
+                                    if gives_up(sid, source_problem_code(got), t0, now):
+                                        set source_cache = map_set(source_cache, key, unreachable(sid, now, source_problem(got)))
+                                    else:
+                                        set waiting = json_push(waiting, waiting_item(sid, source_problem(got)))
                             if map_has(source_cache, key):
                                 set others = list_push(others, source_cache[key])
                 if json_len(waiting) > 0:
@@ -174,6 +178,24 @@ fn source_problem(r: Result[SourceResult, StdError]) -> Text:
             return text_of(problem)
         Ok(ignored):
             return ""
+
+fn source_problem_code(r: Result[SourceResult, StdError]) -> Text:
+    match r:
+        Err(problem):
+            return problem.code
+        Ok(ignored):
+            return ""
+
+# Whether a source that answered with an error is given up on: its window and the grace period after it
+# have passed, and the error is not the source's own "no pulse yet" (that one ends with the window, as
+# absent-live or absent-proven). The receipt then marks it unreachable, which owes a live check.
+fn gives_up(sid: Text, code: Text, t0: Int, now: Int) -> Bool:
+    if code == "E_LOTCAST_PENDING":
+        return false
+    let w = window_seconds(sid)
+    if not is_ok(w):
+        return false
+    return now >= t0 + unwrap(w) + unreachable_grace_seconds()
 
 fn build_problem(r: Result[Json, StdError]) -> Text:
     match r:

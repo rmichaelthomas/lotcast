@@ -7,10 +7,6 @@ import "std:text"
 import "std:encoding"
 import "pkg:lotcast-core/src/lib.gu"
 
-# The command line's default: the three beacons that publish a pulse every minute or so.
-fn live_sources() -> List[Text]:
-    return ["curby-rng", "drand-quicknet", "nist-beacon-2"]
-
 fn plan_error(sentence: Text) -> Text:
     return json_stringify(json_set(json_object(), "error", json_text(sentence)))
 
@@ -26,9 +22,38 @@ fn options_of(options_json: Text) -> Result[Map[Text, Text], Text]:
         set options = map_set(options, key, unwrap(value))
     return Ok(options)
 
+# The sources a draw asks for, as a JSON list, from the service's GET /v1/sources answer (any text; one
+# that is not JSON counts as no report) and the time in unix seconds: the same rule the command line uses
+# (choose_sources in lotcast-core).
+pub fn sources_for_draw(report_json: Text, now_text: Text) -> Text:
+    var report = json_null()
+    let parsed = json_parse(report_json)
+    if is_ok(parsed):
+        set report = unwrap(parsed)
+    var now = 0
+    let n = text_parse_int(now_text)
+    if is_ok(n):
+        set now = unwrap(n)
+    var out = json_array()
+    for id in choose_sources(report, now):
+        set out = json_push(out, json_text(id))
+    return json_stringify(out)
+
+fn sources_of(sources_json: Text) -> Result[List[Text], Text]:
+    let parsed = json_parse(sources_json)
+    if not is_ok(parsed) or not is_array(unwrap(parsed)):
+        return Err("the sources are not a JSON list")
+    var out: List[Text] = []
+    for i in range(0, json_len(unwrap(parsed))):
+        let id = json_text_safe(unwrap(json_index_safe(unwrap(parsed), i)))
+        if not is_ok(id):
+            return Err("the sources are not a JSON list of text")
+        set out = list_push(out, unwrap(id))
+    return Ok(out)
+
 # The request for a draw as the page sends it. A question that is only spaces is no question; any
-# other question is sealed exactly as typed.
-pub fn plan_for_draw(tradition: Text, method: Text, options_json: Text, question: Text, nonce_hex: Text, salt_hex: Text) -> Text:
+# other question is sealed exactly as typed. `sources_json` is the list from sources_for_draw.
+pub fn plan_for_draw(tradition: Text, method: Text, options_json: Text, question: Text, nonce_hex: Text, salt_hex: Text, sources_json: Text) -> Text:
     let nonce = hex_decode(nonce_hex)
     let salt = hex_decode(salt_hex)
     if not is_ok(nonce) or len(unwrap(nonce)) != 32:
@@ -38,13 +63,16 @@ pub fn plan_for_draw(tradition: Text, method: Text, options_json: Text, question
     let options = options_of(options_json)
     if not is_ok(options):
         return plan_error("the options are not a JSON object of text values")
+    let sources = sources_of(sources_json)
+    if not is_ok(sources):
+        return plan_error("the sources are not a JSON list of text")
     let asked = text_trim(question) != ""
     var mode = 0
     var commit = bytes_from_ints([])
     if asked:
         set mode = 1
         set commit = question_commit(question, unwrap(salt))
-    let request = DrawRequest(tradition, method, unwrap(options), mode, commit, live_sources(), 0, unwrap(nonce), bytes_from_ints([]))
+    let request = DrawRequest(tradition, method, unwrap(options), mode, commit, unwrap(sources), 0, unwrap(nonce), bytes_from_ints([]))
     let hash = entry_hash(request)
     if not is_ok(hash):
         return plan_error("the request cannot be encoded")

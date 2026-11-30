@@ -22,12 +22,6 @@ pub record DrawPlan:
 fn all_sources() -> List[Text]:
     return ["curby-q", "curby-rng", "drand-quicknet", "nist-beacon-2"]
 
-# The default for the command line: the three beacons that publish a pulse every minute or so.
-# CURBy-Q has been idle since 2025-08-22, so a draw that includes it waits out its whole window
-# (about 32 minutes); ask for it with --sources.
-fn live_sources() -> List[Text]:
-    return ["curby-rng", "drand-quicknet", "nist-beacon-2"]
-
 fn known_source(id: Text) -> Bool:
     for k in all_sources():
         if k == id:
@@ -41,10 +35,12 @@ fn split_option(arg: Text) -> List[Text]:
         return none
     return [text_slice(arg, 0, at), text_slice(arg, at + 1, len(arg))]
 
-# Sources from "a,b": every id known, drand-quicknet always present, sorted and unique.
-fn parse_sources(arg: Text, given: Bool) -> Result[List[Text], Text]:
+# Sources from "a,b": every id known, drand-quicknet always present, sorted and unique. Without
+# --sources, `defaults`: drand and the fast beacons that are publishing (choose_sources in
+# lotcast-core). CURBy-Q is asked for only by name: its window is about 32 minutes.
+fn parse_sources(arg: Text, given: Bool, defaults: List[Text]) -> Result[List[Text], Text]:
     if not given:
-        return Ok(live_sources())
+        return Ok(defaults)
     var ids: List[Text] = ["drand-quicknet"]
     for id in text_split(arg, ","):
         if not known_source(id):
@@ -57,7 +53,23 @@ fn parse_sources(arg: Text, given: Bool) -> Result[List[Text], Text]:
             set ids = list_push(ids, id)
     return Ok(sort(ids))
 
+# Whether these arguments leave the sources to be chosen (no --sources), and the server they name: the
+# caller then asks that server which beacons are publishing and passes the choice to plan_draw_with.
+pub fn sources_left_to_choose(all: List[Text]) -> Bool:
+    let f = parse_flags(all, ["--question", "--sources", "--not-before", "--wait", "--server", "--operator-key"], [])
+    return is_ok(f) and not flag_set(unwrap(f), "--sources")
+
+pub fn plan_server(all: List[Text]) -> Text:
+    let f = parse_flags(all, ["--question", "--sources", "--not-before", "--wait", "--server", "--operator-key"], [])
+    if not is_ok(f):
+        return "http://127.0.0.1:8080"
+    return flag_one(unwrap(f), "--server", "http://127.0.0.1:8080")
+
+# The plan with the standard sources when --sources is not given.
 pub fn plan_draw(all: List[Text], nonce: Bytes, salt: Bytes) -> Result[DrawPlan, Text]:
+    return plan_draw_with(all, nonce, salt, standard_sources())
+
+pub fn plan_draw_with(all: List[Text], nonce: Bytes, salt: Bytes, defaults: List[Text]) -> Result[DrawPlan, Text]:
     let f = parse_flags(all, ["--question", "--sources", "--not-before", "--wait", "--server", "--operator-key"], [])?
     if len(f.positional) < 2:
         return Err("usage: lotcast draw TRADITION METHOD [KEY=VALUE ...] [--question TEXT] [--sources a,b] [--not-before UNIX] [--wait SECONDS] [--server URL] [--operator-key HEX]")
@@ -69,7 +81,7 @@ pub fn plan_draw(all: List[Text], nonce: Bytes, salt: Bytes) -> Result[DrawPlan,
         if map_has(options, pair[0]):
             return Err("option given twice: " + pair[0])
         set options = map_set(options, pair[0], pair[1])
-    let sources = parse_sources(flag_one(f, "--sources", ""), flag_set(f, "--sources"))?
+    let sources = parse_sources(flag_one(f, "--sources", ""), flag_set(f, "--sources"), defaults)?
     var not_before = 0
     if flag_set(f, "--not-before"):
         let n = text_parse_int(flag_one(f, "--not-before", "0"))

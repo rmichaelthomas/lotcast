@@ -6,7 +6,10 @@ export const STEPS = 5000000; // the same budget the checker uses
 export const PENDING_KEY = 'lotcast:pending';
 export const LAST_KEY = 'lotcast:last';
 const WEEK = 7 * 24 * 60 * 60 * 1000;
-export const LIVE_SOURCES = ['curby-rng', 'drand-quicknet', 'nist-beacon-2'];
+// What a draw asks for when the service's source report can't be read: drand and the fast beacons.
+export const STANDARD_SOURCES = ['curby-rng', 'drand-quicknet', 'nist-beacon-2'];
+const REPORT_TRIES = 6;
+const REPORT_PAUSE = 2000;
 const TEN_MINUTES = 10 * 60 * 1000;
 const FIRST_BACKOFF = 2000;
 const LAST_BACKOFF = 10000;
@@ -40,24 +43,69 @@ export const SOURCE_NAMES = { 'drand-quicknet': 'drand', 'nist-beacon-2': 'NIST'
 // once the anchor time has passed and the drand round is in, and names only what it is stuck on.
 const BEFORE_SOURCES = ['log', 'anchor', 'anchor-time', 'not-before', 'drand-quicknet'];
 
+// The sources a draw asks for: drand and every fast beacon the service reports publishing, by the
+// same rule as the command line (draw_sources in Guion). A sleeping service answers with an old report
+// and wakes up, so a stale one is asked for again, a few times; with no recent report the standard
+// set is used. The choice is fixed in the logged request before any of its numbers exist.
+export async function chooseSources(deps) {
+  const { vm, fetch } = deps;
+  const sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const nowSeconds = () => String(Math.floor((deps.now ? deps.now() : Date.now()) / 1000));
+  let report = '';
+  for (let tries = 1; tries <= REPORT_TRIES; tries += 1) {
+    try {
+      const res = await fetch('/v1/sources');
+      if (res.ok) {
+        report = await res.text();
+        const chosen = JSON.parse(vm('draw_sources', [report, nowSeconds()]));
+        if (isFresh(report, Number(nowSeconds()))) return chosen;
+      }
+    } catch {
+      break; // the service can't be reached: the draw itself will say so
+    }
+    if (tries < REPORT_TRIES) await sleep(REPORT_PAUSE);
+  }
+  return JSON.parse(vm('draw_sources', [report, nowSeconds()]));
+}
+
+// Only decides whether to ask again; which sources a report gives is decided in Guion.
+function isFresh(text, now) {
+  try {
+    const checked = JSON.parse(text)?.checked_at;
+    return Number.isInteger(checked) && Math.abs(now - checked) <= 180;
+  } catch {
+    return false;
+  }
+}
+
+// The sources a pending draw asked for, read from its request.
+export function sourcesOf(pending) {
+  try {
+    const listed = JSON.parse(pending?.request_json ?? '{}').sources;
+    return Array.isArray(listed) && listed.length ? listed : STANDARD_SOURCES;
+  } catch {
+    return STANDARD_SOURCES;
+  }
+}
+
 // What the visitor can be told from a view: how far along the draw is, and which sources are still
 // out. The service lists only what holds the draw up, so the count is worked out from that: nothing
 // is in until drand is, and after that every requested source not listed is in.
-export function progress(view) {
+export function progress(view, sources = STANDARD_SOURCES) {
   const waiting = Array.isArray(view?.waiting_on) ? view.waiting_on : [];
   const on = (source) => waiting.some((w) => w.source === source);
   const done = view?.status === 'complete';
   const beforeSources = BEFORE_SOURCES.some(on);
-  const stillOut = LIVE_SOURCES.filter((s) => s !== 'drand-quicknet' && on(s));
-  let sourcesIn = LIVE_SOURCES.length - stillOut.length;
+  const stillOut = sources.filter((s) => s !== 'drand-quicknet' && on(s));
+  let sourcesIn = sources.length - stillOut.length;
   if (beforeSources) sourcesIn = 0;
-  if (done) sourcesIn = LIVE_SOURCES.length;
+  if (done) sourcesIn = sources.length;
   return {
     logged: done || !on('log'),
     stamped: done || (!on('log') && !on('anchor')),
     sourcesIn,
-    sourcesTotal: LIVE_SOURCES.length,
-    waitingOn: done || beforeSources ? [] : stillOut.map((s) => SOURCE_NAMES[s]),
+    sourcesTotal: sources.length,
+    waitingOn: done || beforeSources ? [] : stillOut.map((s) => SOURCE_NAMES[s] ?? s),
     done,
   };
 }
@@ -137,7 +185,8 @@ export async function startDraw(choice, deps) {
   const nonceHex = hex(random(32));
   const saltHex = hex(random(32));
   const question = choice.question ?? '';
-  const plan = JSON.parse(vm('draw_plan', [choice.tradition, choice.method, JSON.stringify(choice.options ?? {}), question, nonceHex, saltHex]));
+  const sources = choice.sources ?? STANDARD_SOURCES;
+  const plan = JSON.parse(vm('draw_plan', [choice.tradition, choice.method, JSON.stringify(choice.options ?? {}), question, nonceHex, saltHex, JSON.stringify(sources)]));
   if (plan.error) return failure('refused', `Lotcast turned this request down: ${plan.error}`);
   let res;
   try {
@@ -234,7 +283,7 @@ export async function pollDraw(pending, deps, onProgress = () => {}, onStillWait
         }
       }
     }
-    onProgress(progress(view), view);
+    onProgress(progress(view, sourcesOf(pending)), view);
     if (view.status === 'anchor-failed') {
       clearPending(store, pending.id);
       return failure('anchor-failed', MESSAGES['anchor-failed']);

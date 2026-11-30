@@ -23,7 +23,7 @@ Lotcast makes rigging visible. If a draw doesn't check out, the receipt says so,
 
 1. **You ask.** Your question stays on your own computer. Only a sealed fingerprint of it is sent.
 2. **Lotcast writes your request down first.** It goes into a public, signed log, and two independent time-stamping services stamp the log. That proves your request existed *before* the random numbers did.
-3. **Then it waits for numbers nobody could have known.** These come from public random-number sources: drand, NIST's beacon and the CURBy beacons. Lotcast uses only the first number that comes out after your request was locked in.
+3. **Then it waits for numbers nobody could have known.** These come from public random-number sources. Every draw uses **drand**, a network of about 20 independent organisations that publishes a new number every three seconds. It needs a group of those organisations working together to make each number, so no one of them can predict or change it, and one going offline doesn't stop it. Alongside drand, each draw also asks every other public beacon that is running when you ask (NIST's beacon and CURBy's): a second check from outside the drand network. A beacon that's down is left out of new draws until it's back. That choice is locked into your request before any of the numbers exist, so it can't be used to steer a result. Lotcast uses only the first number from each source that comes out after your request was locked in.
 4. **The result is worked out by fixed, published rules.** Your request and those numbers go in, and a hexagram or a set of cards comes out. There's no choice left for anyone to make.
 5. **You get a receipt.** It holds everything needed to repeat the calculation. Anyone can run the check themselves, on their own computer, without trusting Lotcast.
 
@@ -134,7 +134,7 @@ A tarot draw lists the cards and whether each is reversed (another real one):
 
 `major:15` is the 16th major arcana (they run 0, The Fool, to 21, The World); `swords:4` is the Four of Swords. Numbers above 10 in a suit are the court cards.
 
-- **It takes a little while.** The draw has to wait for fresh random numbers. With all the default sources, expect one to three minutes. Add `--sources drand-quicknet` to use just one source, which took about 45 seconds when I tried it.
+- **It takes a little while.** The draw has to wait for fresh random numbers. With the default sources (drand and every other fast beacon that is running), expect one to three minutes. `--sources` names them yourself instead. Add `--sources drand-quicknet` to use just one source, which took about 45 seconds when I tried it.
 - **Keep a question to yourself:** add `--question "Your question"`. Only a fingerprint of it leaves your computer, and the command prints a secret "salt" you can keep to prove later that it was your question.
 - **The first request after a quiet spell can be slow.** The service sleeps when nobody is using it and wakes on the next request.
 - **What you can draw:** `curl https://lotcast.thomasbuild.workers.dev/v1/traditions` lists every tradition and method with its exact odds. Today that's I Ching (`coins`, `yarrow`) and tarot (`rws`, the Rider–Waite–Smith deck, with `count`, `majors_only` and `reversals` options).

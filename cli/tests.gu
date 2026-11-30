@@ -561,3 +561,39 @@ fn test_backup_without_its_three_arguments_is_a_usage_error() -> Unit:
     assert(cmd_backup([]) == 2)
     assert(cmd_backup(["--server", "https://x.example"]) == 2)
     assert(cmd_backup(["--server", "https://x.example", "--key-file", "k"]) == 2)
+
+# ---------------------------------------------------------------- choosing the sources
+
+fn source_report(checked_at: Int, nist: Text) -> Json:
+    var listed = json_array()
+    set listed = json_push(listed, json_set(json_set(json_object(), "id", json_text("drand-quicknet")), "state", json_text("live")))
+    set listed = json_push(listed, json_set(json_set(json_object(), "id", json_text("nist-beacon-2")), "state", json_text(nist)))
+    set listed = json_push(listed, json_set(json_set(json_object(), "id", json_text("curby-rng")), "state", json_text("live")))
+    return json_set(json_set(json_object(), "checked_at", json_int(checked_at)), "sources", listed)
+
+fn send_report_nist_idle(method: Text, url: Text, body: Text) -> Result[Reply, StdError]:
+    assert(method == "GET" and url == "http://svc/v1/sources")
+    return Ok(Reply(200, source_report(0, "idle")))
+
+fn send_report_stale(method: Text, url: Text, body: Text) -> Result[Reply, StdError]:
+    return Ok(Reply(200, source_report(-100000, "idle")))
+
+fn send_report_fails(method: Text, url: Text, body: Text) -> Result[Reply, StdError]:
+    return Err(std_error("E_CLIENT", "down"))
+
+fn test_a_draw_asks_for_drand_and_the_beacons_the_service_reports_publishing() -> Unit:
+    assert(text_join(chosen_sources("http://svc", send_report_nist_idle, no_pause, zero_now), ",") == "curby-rng,drand-quicknet")
+
+fn test_with_no_recent_report_a_draw_asks_for_the_standard_sources() -> Unit:
+    assert(text_join(chosen_sources("http://svc", send_report_stale, no_pause, zero_now), ",") == "curby-rng,drand-quicknet,nist-beacon-2")
+    assert(text_join(chosen_sources("http://svc", send_report_fails, no_pause, zero_now), ",") == "curby-rng,drand-quicknet,nist-beacon-2")
+
+fn test_named_sources_are_never_replaced_by_the_chosen_ones() -> Unit:
+    let named = ["iching", "coins", "--sources", "nist-beacon-2"]
+    assert(not sources_left_to_choose(named))
+    assert(sources_left_to_choose(["iching", "coins", "--server", "http://svc"]))
+    assert(plan_server(["iching", "coins", "--server", "http://svc"]) == "http://svc")
+    let plan = unwrap(plan_draw_with(named, nonce_of(1), nonce_of(2), ["drand-quicknet"]))
+    assert(json_len(json_get(unwrap(json_parse(plan.body)), "sources")) == 2)
+    let chosen = unwrap(plan_draw_with(["iching", "coins"], nonce_of(1), nonce_of(2), ["curby-rng", "drand-quicknet"]))
+    assert(json_get(unwrap(json_parse(chosen.body)), "sources") == unwrap(json_parse("[\"curby-rng\",\"drand-quicknet\"]")))

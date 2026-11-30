@@ -1313,3 +1313,36 @@ fn test_view_is_queued_only_for_a_pending_view_waiting_on_the_log_without_a_prom
     assert(not view_is_queued(json_set(queued, "status", json_text("complete"))))
     assert(not view_is_queued(json_set(queued, "waiting_on", json_array())))
     assert(not view_is_queued(json_array()))
+
+# ---------------------------------------------------------------- choosing the sources
+
+fn report_entry(id: Text, state: Text) -> Json:
+    return json_set(json_set(json_object(), "id", json_text(id)), "state", json_text(state))
+
+fn report_at(checked_at: Int, nist: Text, rng: Text) -> Json:
+    var listed = json_array()
+    set listed = json_push(listed, report_entry("drand-quicknet", "live"))
+    set listed = json_push(listed, report_entry("nist-beacon-2", nist))
+    set listed = json_push(listed, report_entry("curby-rng", rng))
+    set listed = json_push(listed, report_entry("curby-q", "live"))
+    return json_set(json_set(json_object(), "checked_at", json_int(checked_at)), "sources", listed)
+
+fn joined(ids: List[Text]) -> Text:
+    return text_join(ids, ",")
+
+fn test_every_live_fast_beacon_is_asked_for_beside_drand() -> Unit:
+    assert(joined(choose_sources(report_at(1000, "live", "live"), 1030)) == "curby-rng,drand-quicknet,nist-beacon-2")
+
+fn test_a_quiet_beacon_is_left_out_and_drand_is_always_asked() -> Unit:
+    assert(joined(choose_sources(report_at(1000, "idle", "live"), 1030)) == "curby-rng,drand-quicknet")
+    assert(joined(choose_sources(report_at(1000, "unreachable", "idle"), 1030)) == "drand-quicknet")
+
+fn test_curby_q_is_never_chosen_even_when_live() -> Unit:
+    assert(not text_contains_word(joined(choose_sources(report_at(1000, "live", "live"), 1030)), "curby-q"))
+
+fn test_a_stale_or_unreadable_report_gives_the_standard_set() -> Unit:
+    assert(joined(choose_sources(report_at(1000, "idle", "idle"), 1181)) == "curby-rng,drand-quicknet,nist-beacon-2")
+    assert(joined(choose_sources(report_at(1000, "idle", "idle"), 1180)) == "drand-quicknet")
+    assert(joined(choose_sources(json_null(), 1000)) == "curby-rng,drand-quicknet,nist-beacon-2")
+    assert(joined(choose_sources(json_object(), 1000)) == "curby-rng,drand-quicknet,nist-beacon-2")
+    assert(not report_fresh(report_at(5000, "live", "live"), 1000))

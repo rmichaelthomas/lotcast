@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { loadModules, run } from './public/loader.mjs';
-import { makeVm, startDraw, pollDraw, progress, resumePending, resumeLast, forgetLast, loadRegistry, chooseOperatorKey, MESSAGES, PENDING_KEY, LAST_KEY } from './public/draw-flow.mjs';
+import { makeVm, chooseSources, sourcesOf, startDraw, pollDraw, progress, resumePending, resumeLast, forgetLast, loadRegistry, chooseOperatorKey, MESSAGES, PENDING_KEY, LAST_KEY } from './public/draw-flow.mjs';
 
 const modules = await loadModules(null, await readFile('public/guion_vm.wasm'));
 const artifact = new Uint8Array(await readFile('public/verify.gub'));
@@ -323,4 +323,51 @@ test('the source count only goes up as the draw moves on', () => {
   ];
   assert.deepEqual(stages.map((p) => p.sourcesIn), [0, 0, 0, 1, 2, 3, 3]);
   assert.deepEqual(stages.map((p) => p.waitingOn), [[], [], [], ['CURBy', 'NIST'], ['CURBy'], [], []]);
+});
+
+const sourceReport = (checkedAt, nist) => ({
+  checked_at: checkedAt,
+  sources: [
+    { id: 'drand-quicknet', state: 'live' },
+    { id: 'nist-beacon-2', state: nist },
+    { id: 'curby-rng', state: 'live' },
+    { id: 'curby-q', state: 'live' },
+  ],
+});
+
+test('a draw asks for drand and the beacons the service reports publishing', async () => {
+  const { fetch, calls } = scripted([reply(200, sourceReport(1000, 'idle'))]);
+  const sources = await chooseSources({ vm, fetch, now: () => 1030 * 1000, sleep: async () => {} });
+  assert.deepEqual(sources, ['curby-rng', 'drand-quicknet']);
+  assert.equal(calls[0].url, '/v1/sources');
+});
+
+test('a stale report is asked for again while the service wakes, then used', async () => {
+  const sleeps = [];
+  const { fetch, calls } = scripted([reply(200, sourceReport(1, 'idle')), reply(200, sourceReport(1, 'idle')), reply(200, sourceReport(1000, 'live'))]);
+  const sources = await chooseSources({ vm, fetch, now: () => 1030 * 1000, sleep: async (ms) => sleeps.push(ms) });
+  assert.deepEqual(sources, ['curby-rng', 'drand-quicknet', 'nist-beacon-2']);
+  assert.equal(calls.length, 3);
+  assert.deepEqual(sleeps, [2000, 2000]);
+});
+
+test('with no recent report, or no service, a draw asks for the standard sources without a long wait', async () => {
+  const stale = Array.from({ length: 6 }, () => reply(200, sourceReport(1, 'idle')));
+  const sleeps = [];
+  const a = await chooseSources({ vm, fetch: scripted(stale).fetch, now: () => 1030 * 1000, sleep: async (ms) => sleeps.push(ms) });
+  assert.deepEqual(a, ['curby-rng', 'drand-quicknet', 'nist-beacon-2']);
+  assert.equal(sleeps.length, 5);
+  const { fetch, calls } = scripted([new Error('offline')]);
+  const b = await chooseSources({ vm, fetch, now: () => 1030 * 1000, sleep: async () => { throw new Error('should not wait'); } });
+  assert.deepEqual(b, ['curby-rng', 'drand-quicknet', 'nist-beacon-2']);
+  assert.equal(calls.length, 1);
+});
+
+test('the chosen sources go into the request, and the count is out of what was asked', async () => {
+  const { fetch, calls } = scripted([reply(200, fixtureView)]);
+  const pending = await startDraw({ ...choice, sources: ['curby-rng', 'drand-quicknet'] }, { vm: trusting(), fetch, random: bytes, store: memoryStore(), operatorKey });
+  assert.deepEqual(JSON.parse(calls[0].init.body).sources, ['curby-rng', 'drand-quicknet']);
+  assert.deepEqual(sourcesOf(pending), ['curby-rng', 'drand-quicknet']);
+  const p = progress({ status: 'pending', waiting_on: [{ source: 'curby-rng' }] }, sourcesOf(pending));
+  assert.deepEqual([p.sourcesIn, p.sourcesTotal, p.waitingOn], [1, 2, ['CURBy']]);
 });

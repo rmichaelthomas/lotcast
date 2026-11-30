@@ -14,6 +14,7 @@ pub import "resolve.gu"
 pub import "receipt.gu"
 pub import "anchored.gu"
 pub import "bind.gu"
+pub import "choose.gu"
 
 pub fn lotcast_core_version() -> Text:
     return "0.1.0"

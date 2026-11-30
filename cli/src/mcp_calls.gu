@@ -155,7 +155,7 @@ fn drawn_result(d: Drawn, sealed: Bool, odds: Text, saved: Bool) -> Json:
         set out = json_set(out, "receipt_saved", json_bool(saved))
         if d.check.verdict == "verified-pending-live":
             set out = json_set(out, "fully_checked", json_bool(false))
-            set out = json_set(out, "note", json_text("one or more sources had no pulse for this draw yet; the receipt is verified except for a live check still owed (verify_receipt with live: true)"))
+            set out = json_set(out, "note", json_text("one or more sources had no pulse for this draw yet, or could not be reached; the receipt is verified except for a live check still owed (verify_receipt with live: true)"))
         return out
     if d.status == "anchor-failed":
         return json_set(out, "error", json_text("the epoch's timestamps did not arrive in time, so this request has no receipt; draw again"))

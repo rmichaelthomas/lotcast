@@ -262,10 +262,12 @@ pub fn resolve_sources(requested: List[Text], t0: Int) -> Result[List[SourceResu
                 set out = list_push(out, resolve_curby_q(t0)?)
     return Ok(out)
 
-# The live half of verified-pending-live: for each source the receipt marks absent-live, ask the live
-# chain again with the same t0. Returns the ids confirmed still absent. A source that now has a pulse
-# for this draw is an error (E_LOTCAST_LIVE): the receipt hid it. E_LOTCAST_PENDING when the window
-# has not closed yet.
+# The live half of verified-pending-live: for each source the receipt marks absent-live or unreachable,
+# ask the live chain again with the same t0. Returns the ids confirmed absent. A source that now has a
+# pulse for this draw is an error (E_LOTCAST_LIVE): the receipt hid it. An unreachable source passes
+# when the chain shows no pulse in its window (absent-live or absent-proven: either way its value is
+# empty, as the receipt used); one that still cannot be reached leaves the check owed (its error).
+# E_LOTCAST_PENDING when the window has not closed yet.
 pub fn live_recheck(receipt: Json) -> Result[List[Text], StdError]:
     let anchor = json_get_safe(receipt, "anchor")
     let listed = json_get_safe(receipt, "sources")
@@ -280,7 +282,7 @@ pub fn live_recheck(receipt: Json) -> Result[List[Text], StdError]:
         let source = unwrap(json_index_safe(unwrap(listed), i))
         let status = json_get_text_safe(source, "status")
         let id = json_get_text_safe(source, "id")
-        if is_ok(status) and is_ok(id) and unwrap(status) == "absent-live":
+        if is_ok(status) and is_ok(id) and (unwrap(status) == "absent-live" or unwrap(status) == "unreachable"):
             var now_result = resolve_nist(unwrap(t0))
             if unwrap(id) == "curby-rng":
                 set now_result = resolve_curby_rng(unwrap(t0))
@@ -288,11 +290,20 @@ pub fn live_recheck(receipt: Json) -> Result[List[Text], StdError]:
                 set now_result = resolve_curby_q(unwrap(t0))
             if not is_ok(now_result):
                 return Err(unwrap_err_of(now_result))
-            if unwrap(now_result).status != "absent-live":
+            var still_absent = unwrap(now_result).status == "absent-live"
+            if unwrap(status) == "unreachable" and unwrap(now_result).status == "absent-proven":
+                set still_absent = true
+            if not still_absent:
                 return Err(resolve_error("E_LOTCAST_LIVE", unwrap(id) + " now has a pulse for this draw (" + unwrap(now_result).status + "), but the receipt says it was absent"))
             set confirmed = list_push(confirmed, unwrap(id))
         set i = i + 1
     return Ok(confirmed)
+
+# Whether a failed live check shows the receipt is wrong. Only E_LOTCAST_LIVE does: a source the receipt
+# called absent or unreachable had a pulse for this draw. Anything else (the window still open, a chain
+# that cannot be reached now) leaves the live check owed; it says nothing against the receipt.
+pub fn live_problem_is_proof(problem: StdError) -> Bool:
+    return problem.code == "E_LOTCAST_LIVE"
 
 fn unwrap_err_of(r: Result[SourceResult, StdError]) -> StdError:
     match r:

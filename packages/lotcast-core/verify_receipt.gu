@@ -91,9 +91,9 @@ fn main() -> Int:
         if not is_ok(confirmed):
             match confirmed:
                 Err(problem):
-                    if problem.code == "E_LOTCAST_PENDING":
+                    if not live_problem_is_proof(problem):
                         print(verdict.result)
-                        print(problem.message)
+                        print("The live check could not be finished yet: " + problem.message)
                         return 3
                     print("invalid")
                     print("failed step 4: " + problem.message)

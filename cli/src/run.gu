@@ -34,8 +34,8 @@ pub fn check_value(receipt: Json, operator_key: Bytes, asked: Bool, question: Te
             return Check("verified", "Every step passed offline, and the live chains confirm that these sources still have no pulse for this draw: " + text_join(unwrap(confirmed), ", ") + ".", 0, [])
         match confirmed:
             Err(problem):
-                if problem.code == "E_LOTCAST_PENDING":
-                    return Check("verified-pending-live", problem.message, 0, verdict.not_checked)
+                if not live_problem_is_proof(problem):
+                    return Check("verified-pending-live", "The live check could not be finished yet: " + problem.message, 0, verdict.not_checked)
                 return Check("invalid", problem.message, 4, [])
             Ok(ignored):
                 return Check("invalid", "unreadable", 4, [])

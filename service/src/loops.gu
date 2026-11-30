@@ -70,8 +70,6 @@ pub fn real_source(id: Text, t0: Int) -> Result[SourceResult, StdError]:
         return resolve_nist(t0)
     if id == "curby-rng":
         return resolve_curby_rng(t0)
-    if id == "curby-q":
-        return resolve_curby_q(t0)
     return Err(std_error("E_LOTCAST_SOURCE", "unknown source: " + id))
 
 pub fn real_build(request: DrawRequest, log_part: Json, promise: Text, drand: DrandRound, others: List[SourceResult], operator_key: Bytes) -> Result[Json, StdError]:
@@ -247,6 +245,5 @@ pub fn sources_snapshot(now: Int) -> Json:
     set listed = json_push(listed, drand_entry(now))
     set listed = json_push(listed, nist_entry(now))
     set listed = json_push(listed, twine_entry("curby-rng", curby_rng_chain(), 60, now))
-    set listed = json_push(listed, twine_entry("curby-q", curby_q_chain(), 630, now))
     var out = json_set(json_set(json_object(), "sources", listed), "checked_at", json_int(now))
     return json_set(out, "pins", pin_report(now))

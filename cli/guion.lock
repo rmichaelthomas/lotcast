@@ -45,7 +45,7 @@ exports = [
     "src/receipt.gu",
     "src/anchored.gu",
 ]
-sha256 = "4930bd89edd69b5ff71d6843c59cb31f05441ce34c27382e482eda17ea027e18"
+sha256 = "e98777f655968b1ebf0ffbb8c8b743ab2733de6c400b9f2e71bf4bef02da3b42"
 source = "../packages/lotcast-core"
 source_kind = "path"
 version = "0.1.0"
@@ -82,7 +82,7 @@ version = "0.1.0"
 [native.lotcast-service]
 entry = "src/lib.gu"
 exports = ["src/lib.gu"]
-sha256 = "1d6f8b3487ff637c1304d41acbe4c16b80940adda6f6cf90d1fc4851c92ec54e"
+sha256 = "4ff1958f35f93c91a505e7b8c4b3335e82cad94a06ac40763dfa36379b16574c"
 source = "../service"
 source_kind = "path"
 version = "0.1.0"

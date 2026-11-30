@@ -148,7 +148,7 @@ fn view_of_fixture() -> Json:
     set v = json_set(v, "index", json_get(json_get(r, "log"), "index"))
     set v = json_set(v, "entry_hash", json_text(fixture_hash()))
     set v = json_set(v, "promise", json_get(r, "promise"))
-    set v = json_set(v, "epoch", json_int(359111470))
+    set v = json_set(v, "epoch", json_int(unwrap(text_parse_int(text_split(json_as_text(json_get(r, "promise")), "\n")[3]))))
     set v = json_set(v, "status", json_text("complete"))
     return json_set(v, "receipt", r)
 
@@ -305,7 +305,7 @@ fn test_get_draw_completes_and_resumes_after_a_restart() -> Unit:
     assert(not failed(r))
     let out = unwrap(json_parse(text_of(r)))
     assert(json_as_text(json_get(out, "verdict")) == "verified")
-    assert(json_as_int(json_get(json_get(out, "positions"), "hexagram")) == 17)
+    assert(json_as_int(json_get(json_get(out, "positions"), "hexagram")) == 18)
     assert(json_as_text(json_get(json_get(out, "names"), "hexagram")) != "")
     let again = McpHome(h.root)
     assert(is_ok(home_load_receipt(again, fixture_id())))

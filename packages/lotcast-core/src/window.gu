@@ -8,14 +8,12 @@ fn window_error(message: Text) -> StdError:
     return std_error("E_LOTCAST_WINDOW", message)
 
 # Window W in seconds, measured from the sources' own history (fixtures/sources/windows.json):
-# NIST 3 x 60 s, CURBy-RNG 3 x 60 s, CURBy-Q 3 x the median round time of 630 s.
+# NIST 3 x 60 s, CURBy-RNG 3 x 60 s.
 pub fn window_seconds(id: Text) -> Result[Int, StdError]:
     if id == "nist-beacon-2":
         return Ok(180)
     if id == "curby-rng":
         return Ok(180)
-    if id == "curby-q":
-        return Ok(1890)
     return Err(window_error("no window is defined for " + id))
 
 # How long past a source's window the service keeps trying a source that will not answer before it

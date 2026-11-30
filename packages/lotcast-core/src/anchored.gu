@@ -24,7 +24,7 @@ import "receipt.gu"
 # more sources absent-live) or invalid.
 
 fn source_ids() -> List[Text]:
-    return ["drand-quicknet", "nist-beacon-2", "curby-rng", "curby-q"]
+    return ["drand-quicknet", "nist-beacon-2", "curby-rng"]
 
 # The signed text of a promise: the operator's word that this entry will be index `index` in its log.
 pub fn promise_text(origin: Text, index: Int, entry_hash: Bytes, epoch: Int) -> Text:
@@ -262,8 +262,6 @@ fn check_sources(receipt: Json, request: DrawRequest, t0: Int) -> Result[Checked
                 var result = check_nist(t0, source)
                 if id == "curby-rng":
                     set result = check_curby_rng(t0, source)
-                if id == "curby-q":
-                    set result = check_curby_q(t0, source)
                 if not is_ok(result):
                     match result:
                         Err(problem):

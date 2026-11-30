@@ -29,7 +29,7 @@ fn test_a_receipt_with_an_idle_source_is_pending_live_and_says_it_is_not_fully_c
     let a = answer(receipt("anchored-receipt-all-sources.json"), key("anchored-operator-key.hex"))
     assert(verdict_of(a) == "verified-pending-live")
     assert(text_find(json_as_text(json_get(a, "detail")), "live", 0) >= 0)
-    assert(text_find(json_as_text(json_get(a, "detail")), "curby-q", 0) >= 0)
+    assert(text_find(json_as_text(json_get(a, "detail")), "nist-beacon-2", 0) >= 0)
 
 fn test_a_changed_outcome_is_invalid_at_step_5() -> Unit:
     let original = receipt("anchored-receipt.json")
@@ -93,7 +93,7 @@ fn salt_hex() -> Text:
     return repeat("11", 32)
 
 fn plan_of(question: Text) -> Json:
-    return unwrap(json_parse(draw_plan("tarot", "rws", "{\"count\":\"3\",\"reversals\":\"true\"}", question, nonce_hex(), salt_hex())))
+    return unwrap(json_parse(draw_plan("tarot", "rws", "{\"count\":\"3\",\"reversals\":\"true\"}", question, nonce_hex(), salt_hex(), "[\"curby-rng\",\"drand-quicknet\",\"nist-beacon-2\"]")))
 
 fn test_draw_plan_seals_the_question_and_never_sends_it() -> Unit:
     let p = plan_of("Will it rain?")
@@ -122,7 +122,7 @@ fn test_a_long_emoji_question_is_sealed() -> Unit:
     assert(not is_ok(json_get_safe(p, "error")))
 
 fn test_a_malformed_options_object_is_an_error_sentence() -> Unit:
-    let p = unwrap(json_parse(draw_plan("tarot", "rws", "[1]", "", nonce_hex(), salt_hex())))
+    let p = unwrap(json_parse(draw_plan("tarot", "rws", "[1]", "", nonce_hex(), salt_hex(), "[\"curby-rng\",\"drand-quicknet\",\"nist-beacon-2\"]")))
     assert(is_ok(json_get_safe(p, "error")))
 
 fn view_text() -> Text:
@@ -149,3 +149,19 @@ fn test_verify_draw_checks_the_question() -> Unit:
     assert(json_as_int(json_get(a, "failed_step")) == 6)
     let b = unwrap(json_parse(verify_draw(r, key("anchored-operator-key.hex"), "  ", salt_hex())))
     assert(verdict_of(b) == "verified")
+
+fn sources_report(checked_at: Int, nist: Text) -> Text:
+    return "{\"checked_at\":" + int_to_text(checked_at) + ",\"sources\":[{\"id\":\"drand-quicknet\",\"state\":\"live\"},{\"id\":\"nist-beacon-2\",\"state\":\"" + nist + "\"},{\"id\":\"curby-rng\",\"state\":\"live\"}]}"
+
+fn test_the_page_chooses_sources_by_the_same_rule_as_the_command_line() -> Unit:
+    assert(draw_sources(sources_report(1000, "idle"), "1030") == "[\"curby-rng\",\"drand-quicknet\"]")
+    assert(draw_sources(sources_report(1000, "live"), "1030") == "[\"curby-rng\",\"drand-quicknet\",\"nist-beacon-2\"]")
+    assert(draw_sources(sources_report(1000, "idle"), "9999") == "[\"curby-rng\",\"drand-quicknet\",\"nist-beacon-2\"]")
+    assert(draw_sources("not json", "1030") == "[\"curby-rng\",\"drand-quicknet\",\"nist-beacon-2\"]")
+
+fn test_the_plan_asks_for_the_sources_it_is_given() -> Unit:
+    let p = unwrap(json_parse(draw_plan("iching", "coins", "{}", "", nonce_hex(), salt_hex(), "[\"curby-rng\",\"drand-quicknet\"]")))
+    let body = unwrap(json_parse(json_as_text(json_get(p, "body"))))
+    assert(json_len(json_get(body, "sources")) == 2)
+    let bad = unwrap(json_parse(draw_plan("iching", "coins", "{}", "", nonce_hex(), salt_hex(), "{}")))
+    assert(is_ok(json_get_safe(bad, "error")))

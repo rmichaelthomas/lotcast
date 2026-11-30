@@ -23,7 +23,7 @@ Lotcast makes rigging visible. If a draw doesn't check out, the receipt says so,
 
 1. **You ask.** Your question stays on your own computer. Only a sealed fingerprint of it is sent.
 2. **Lotcast writes your request down first.** It goes into a public, signed log, and two independent time-stamping services stamp the log. That proves your request existed *before* the random numbers did.
-3. **Then it waits for numbers nobody could have known.** These come from public random-number sources: drand, NIST's beacon and the CURBy beacons. Lotcast uses only the first number that comes out after your request was locked in.
+3. **Then it waits for numbers nobody could have known.** These come from public random-number sources. Every draw uses **drand**, a network of about 20 independent organisations that publishes a new number every three seconds. It needs a group of those organisations working together to make each number, so no one of them can predict or change it, and one going offline doesn't stop it. Alongside drand, each draw also asks every other public beacon that is running when you ask (NIST's beacon and CURBy's): a second check from outside the drand network. A beacon that's down is left out of new draws until it's back. That choice is locked into your request before any of the numbers exist, so it can't be used to steer a result. Lotcast uses only the first number from each source that comes out after your request was locked in.
 4. **The result is worked out by fixed, published rules.** Your request and those numbers go in, and a hexagram or a set of cards comes out. There's no choice left for anyone to make.
 5. **You get a receipt.** It holds everything needed to repeat the calculation. Anyone can run the check themselves, on their own computer, without trusting Lotcast.
 
@@ -32,7 +32,6 @@ Lotcast makes rigging visible. If a draw doesn't check out, the receipt says so,
 - You are **not** trusting Lotcast's word that the draw was fair. The receipt proves the order of events and the calculation.
 - You **are** trusting one thing: that the signed log belongs to the Lotcast operator, whose public key is published above and in several places, so you don't have to take the server's word for its own key.
 - Lotcast has **one operator and no independent witnesses yet.** You are relying on the public log and the outside timestamps to show the order of events, not on a second party keeping watch.
-- One of the random sources, CURBy-Q, has been idle since August 2025. A receipt that uses it says so and is marked "not fully checked" until you finish the check with `--live`.
 - If a random source won't answer at all, Lotcast keeps trying until ten minutes after that source's window closes, then finishes the draw without it. The receipt names the source as unreachable and is marked "not fully checked". The `--live` check then asks that source directly. If it turns out the source did have a number for your draw, the receipt fails. So Lotcast can't leave out a number it didn't like and get away with it.
 
 ---
@@ -134,7 +133,7 @@ A tarot draw lists the cards and whether each is reversed (another real one):
 
 `major:15` is the 16th major arcana (they run 0, The Fool, to 21, The World); `swords:4` is the Four of Swords. Numbers above 10 in a suit are the court cards.
 
-- **It takes a little while.** The draw has to wait for fresh random numbers. With all the default sources, expect one to three minutes. Add `--sources drand-quicknet` to use just one source, which took about 45 seconds when I tried it.
+- **It takes a little while.** The draw has to wait for fresh random numbers. With the default sources (drand and every other beacon that is running), expect one to three minutes. `--sources` names them yourself instead. Add `--sources drand-quicknet` to use just one source, which took about 45 seconds when I tried it.
 - **Keep a question to yourself:** add `--question "Your question"`. Only a fingerprint of it leaves your computer, and the command prints a secret "salt" you can keep to prove later that it was your question.
 - **The first request after a quiet spell can be slow.** The service sleeps when nobody is using it and wakes on the next request.
 - **What you can draw:** `curl https://lotcast.thomasbuild.workers.dev/v1/traditions` lists every tradition and method with its exact odds. Today that's I Ching (`coins`, `yarrow`) and tarot (`rws`, the Rider–Waite–Smith deck, with `count`, `majors_only` and `reversals` options).
@@ -204,7 +203,7 @@ Why that matters here: Guion programs run with **no permissions unless you grant
 
 ## What's here, and what isn't yet
 
-**Here:** the draws (I Ching coins and yarrow, Rider–Waite–Smith tarot), the signed public log, the two timestamps, four public random sources, the receipt, the command-line tool, the MCP server, the web checking page, a way to back up the live service's records (`lotcast backup`) and the service itself.
+**Here:** the draws (I Ching coins and yarrow, Rider–Waite–Smith tarot), the signed public log, the two timestamps, three public random sources, the receipt, the command-line tool, the MCP server, the web checking page, a way to back up the live service's records (`lotcast backup`) and the service itself.
 
 **Not yet:** independent witnesses who also sign the log; mirrors that keep their own copy; questions sealed until a chosen time; signed identities for askers; Marseille and Thoth tarot (the service refuses them until their odds have been reviewed); independent expert review of the odds for the methods that are live (the exact odds are published and checked by counting, but not audited by outsiders yet). These were left out on purpose, to keep the first version simple enough to trust. Asking for one of them gets a clear error, not a silent fallback.
 

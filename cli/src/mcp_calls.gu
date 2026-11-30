@@ -299,7 +299,10 @@ fn tool_draw(h: McpHome, cfg: McpConfig, args: Json, send: fn(Text, Text, Text) 
     set argv = list_push(argv, int_to_text(unwrap(wait)))
     set argv = list_push(argv, "--server")
     set argv = list_push(argv, cfg.server)
-    let planned = plan_draw(argv, random(32), random(32))
+    var defaults = standard_sources()
+    if sources_left_to_choose(argv):
+        set defaults = chosen_sources(cfg.server, send, pause, now)
+    let planned = plan_draw_with(argv, random(32), random(32), defaults)
     if not is_ok(planned):
         return fail("E_ARGUMENT", err_plan(planned))
     let plan = unwrap(planned)

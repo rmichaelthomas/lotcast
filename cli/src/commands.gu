@@ -156,7 +156,10 @@ pub fn cmd_draw(all: List[Text]) -> Int:
     let salt = crypto_random_bytes(32)
     if not is_ok(nonce) or not is_ok(salt):
         return say_error("no secure randomness available")
-    let planned = plan_draw(all, unwrap(nonce), unwrap(salt))
+    var defaults = standard_sources()
+    if sources_left_to_choose(all):
+        set defaults = chosen_sources(plan_server(all), real_send, real_pause, real_now)
+    let planned = plan_draw_with(all, unwrap(nonce), unwrap(salt), defaults)
     if not is_ok(planned):
         match planned:
             Err(why):

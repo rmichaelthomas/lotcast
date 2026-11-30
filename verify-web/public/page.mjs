@@ -2,7 +2,7 @@
 // hexagram or the cards, the Save buttons, resume on load, and the check-a-receipt box.
 // Everything that needs trust runs in Guion (verify.gub); see draw-flow.mjs.
 import { loadModules, run } from './loader.mjs';
-import { makeVm, startDraw, pollDraw, resumePending, resumeLast, forgetLast, loadRegistry, chooseOperatorKey, STEPS } from './draw-flow.mjs';
+import { makeVm, chooseSources, sourcesOf, startDraw, pollDraw, resumePending, resumeLast, forgetLast, loadRegistry, chooseOperatorKey, STEPS } from './draw-flow.mjs';
 import { hexagram, cards, cardFace, tarotWording } from './names.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -159,7 +159,7 @@ function showWaiting(pending) {
   $('wait-note').textContent = '';
   setState('waiting');
   startClock(pending.startedAt);
-  showProgress({ logged: pending.index != null, stamped: false, sourcesIn: 0, sourcesTotal: 3, waitingOn: [], done: false }, pending);
+  showProgress({ logged: pending.index != null, stamped: false, sourcesIn: 0, sourcesTotal: sourcesOf(pending).length, waitingOn: [], done: false }, pending);
 }
 
 // ---------------------------------------------------------------- the result
@@ -353,7 +353,10 @@ $('draw-form').addEventListener('submit', async (event) => {
       return;
     }
     const d = await deps();
-    const result = await startDraw(choice(), d);
+    button.textContent = 'Checking the beacons…';
+    const sources = await chooseSources(d);
+    button.textContent = 'Sealing…';
+    const result = await startDraw({ ...choice(), sources }, d);
     if (result.kind) {
       $('draw-note').textContent = result.message;
       return;

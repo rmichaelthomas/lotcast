@@ -66,7 +66,7 @@ fn minimum_wait(seconds: Int) -> Int:
     return seconds
 
 fn is_known_source(id: Text) -> Bool:
-    for k in ["drand-quicknet", "nist-beacon-2", "curby-rng", "curby-q"]:
+    for k in ["drand-quicknet", "nist-beacon-2", "curby-rng"]:
         if k == id:
             return true
     return false
@@ -89,7 +89,7 @@ fn parse_sources(arg: Text) -> Result[List[Text], Text]:
 # Resolves the sources, waiting while a window is open (E_LOTCAST_PENDING) and riding out short
 # network failures. Any other error, such as a chain that has no pulse before t0, ends the draw now.
 fn wait_for_sources(requested: List[Text], t0: Int) -> Result[List[SourceResult], StdError]:
-    let give_up = t0 + 1890 + 900
+    let give_up = t0 + 180 + 900
     var blips = 0
     while true:
         let got = resolve_sources(requested, t0)

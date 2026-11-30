@@ -47,7 +47,7 @@ test('a verified receipt is verified in the browser VM, well inside the step bud
 test('a receipt with an idle source is verified-pending-live and names it', async () => {
   const a = check(await readFile('fixtures/anchored-receipt-all-sources.json', 'utf8'));
   assert.equal(a.verdict, 'verified-pending-live');
-  assert.match(a.detail, /curby-q/);
+  assert.match(a.detail, /nist-beacon-2/);
   assert.ok(a.steps < STEPS / 10, `${a.steps} steps`);
 });
 
@@ -88,7 +88,7 @@ function call(entry, args) {
 }
 
 test('a draw is planned in the browser VM: the question is sealed and never sent', () => {
-  const a = call('draw_plan', ['tarot', 'rws', '{"count":"3","reversals":"true"}', 'Will it rain?', '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f', '11'.repeat(32)]);
+  const a = call('draw_plan', ['tarot', 'rws', '{"count":"3","reversals":"true"}', 'Will it rain?', '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f', '11'.repeat(32), '["curby-rng","drand-quicknet","nist-beacon-2"]']);
   const plan = JSON.parse(a.value);
   assert.match(plan.body, /"commitment"/);
   assert.doesNotMatch(plan.body, /Will it rain\?/);

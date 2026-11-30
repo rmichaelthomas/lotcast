@@ -1,0 +1,65 @@
+import "std:types"
+import "std:json"
+import "std:text"
+import "receipt.gu"
+
+# Which beacons a draw asks for, chosen by the client when it builds the request. drand quicknet is
+# always asked: it is the backbone (a threshold network of independent operators, a round every three
+# seconds). Beside it, every other beacon that is publishing right now, by the service's source report
+# (GET /v1/sources). A beacon that has gone quiet is left out, so a draw is not marked "not fully
+# checked" for a source that was already down when it was asked; when the beacon comes back, draws ask
+# for it again. The choice is locked into the logged request before any of the numbers it will use
+# exist, so it cannot steer an outcome, whoever makes it.
+
+# The beacons that may be chosen beside drand, in request order.
+pub fn other_sources() -> List[Text]:
+    return ["curby-rng", "nist-beacon-2"]
+
+# The request when no report can be trusted: drand and every other beacon.
+pub fn standard_sources() -> List[Text]:
+    return ["curby-rng", "drand-quicknet", "nist-beacon-2"]
+
+# A report older than this is not used (the service refreshes it every minute while it is awake).
+pub fn report_max_age_seconds() -> Int:
+    return 180
+
+# Whether a GET /v1/sources answer is recent enough at `now` (unix seconds) to choose from.
+pub fn report_fresh(report: Json, now: Int) -> Bool:
+    if not is_object(report):
+        return false
+    let checked = json_get_int_safe(report, "checked_at")
+    if not is_ok(checked):
+        return false
+    let age = now - unwrap(checked)
+    return age >= -report_max_age_seconds() and age <= report_max_age_seconds()
+
+fn reported_live(report: Json, id: Text) -> Bool:
+    let listed = json_get_safe(report, "sources")
+    if not is_ok(listed) or not is_array(unwrap(listed)):
+        return false
+    for i in range(0, json_len(unwrap(listed))):
+        let s = unwrap(json_index_safe(unwrap(listed), i))
+        let sid = json_get_text_safe(s, "id")
+        let state = json_get_text_safe(s, "state")
+        if is_ok(sid) and is_ok(state) and unwrap(sid) == id and unwrap(state) == "live":
+            return true
+    return false
+
+# The sources to ask for, sorted: drand and each other beacon the report shows live. A missing, stale
+# or unreadable report gives the standard set.
+pub fn choose_sources(report: Json, now: Int) -> List[Text]:
+    if not report_fresh(report, now):
+        return standard_sources()
+    var out: List[Text] = []
+    for id in other_sources():
+        if reported_live(report, id):
+            set out = list_push(out, id)
+    var sorted: List[Text] = []
+    for id in standard_sources():
+        if id == "drand-quicknet":
+            set sorted = list_push(sorted, id)
+        else:
+            for have in out:
+                if have == id:
+                    set sorted = list_push(sorted, id)
+    return sorted

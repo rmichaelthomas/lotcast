@@ -14,15 +14,15 @@ fn seed_error(message: Text) -> StdError:
     return std_error("E_LOTCAST_SEED", message)
 
 fn source_order() -> List[Text]:
-    return ["drand-quicknet", "nist-beacon-2", "curby-rng", "curby-q"]
+    return ["drand-quicknet", "nist-beacon-2", "curby-rng"]
 
 # `checkpoint_hash` is SHA-512 of the signed checkpoint note, or empty for an unanchored draw (one
-# with no log yet). `sources` must be exactly the four ids in the fixed order.
+# with no log yet). `sources` must be exactly the three ids in the fixed order.
 pub fn seed(entry_hash: Bytes, checkpoint_hash: Bytes, sources: List[SourceValue]) -> Result[Bytes, StdError]:
     let order = source_order()
     if len(sources) != len(order):
-        return Err(seed_error("the seed takes exactly the four sources"))
-    var parts: List[Bytes] = [text_bytes("lotcast/seed/v1"), lp(entry_hash), lp(checkpoint_hash)]
+        return Err(seed_error("the seed takes exactly the three sources"))
+    var parts: List[Bytes] = [text_bytes("lotcast/seed/v2"), lp(entry_hash), lp(checkpoint_hash)]
     var i = 0
     while i < len(order):
         let source = sources[i]

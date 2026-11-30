@@ -164,3 +164,20 @@ pub fn fetch_draw(server: Text, id: Text, key: Bytes, wait: Int, send: fn(Text, 
     if doubt != "":
         return Err(doubt + ": do not trust this draw")
     return Ok(drawn_from(view, key, asked, question, salt))
+
+# The sources a draw asks for when none are named: drand and the other beacons the service reports
+# publishing (choose_sources). A sleeping service answers with an old report and wakes up, so a stale
+# one is asked for again, a few times, two seconds apart; with no recent report the standard set is used.
+pub fn chosen_sources(server: Text, send: fn(Text, Text, Text) -> Result[Reply, StdError], pause: fn(Int) -> Unit, now: fn() -> Int) -> List[Text]:
+    var report = json_null()
+    var tries = 0
+    while tries < 6:
+        let got = send("GET", server + "/v1/sources", "")
+        if is_ok(got) and unwrap(got).status == 200:
+            set report = unwrap(got).body
+            if report_fresh(report, now()):
+                return choose_sources(report, now())
+        set tries = tries + 1
+        if tries < 6:
+            pause(2)
+    return choose_sources(report, now())

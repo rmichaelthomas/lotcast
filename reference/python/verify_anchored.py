@@ -63,7 +63,7 @@ origin, size, root_b64 = text.split("\n")[:3]
 root = base64.b64decode(root_b64)
 assert verify_inclusion(entry_bytes, log["index"], int(size), [bytes.fromhex(h) for h in log["inclusion"]], root), "inclusion"
 
-values = {"drand-quicknet": (2, b""), "nist-beacon-2": (2, b""), "curby-rng": (2, b""), "curby-q": (2, b"")}
+values = {"drand-quicknet": (2, b""), "nist-beacon-2": (2, b""), "curby-rng": (2, b"")}
 for s in receipt["sources"]:
     if s["id"] == "drand-quicknet":
         values[s["id"]] = (1, bytes.fromhex(s["randomness"]))

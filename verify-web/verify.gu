@@ -70,9 +70,13 @@ fn check_receipt(receipt: Text, operator_key_hex: Text, check_question: Bool, qu
 pub fn verify_page(receipt: Text, operator_key_hex: Text) -> Text:
     return check_receipt(receipt, operator_key_hex, false, "", bytes_from_ints([]))
 
-# The draw page's three entry points. Every argument and result is Text.
-pub fn draw_plan(tradition: Text, method: Text, options_json: Text, question: Text, nonce_hex: Text, salt_hex: Text) -> Text:
-    return plan_for_draw(tradition, method, options_json, question, nonce_hex, salt_hex)
+# The draw page's entry points. Every argument and result is Text.
+pub fn draw_plan(tradition: Text, method: Text, options_json: Text, question: Text, nonce_hex: Text, salt_hex: Text, sources_json: Text) -> Text:
+    return plan_for_draw(tradition, method, options_json, question, nonce_hex, salt_hex, sources_json)
+
+# The sources a draw asks for (a JSON list) from the service's source report and the time.
+pub fn draw_sources(report_json: Text, now_text: Text) -> Text:
+    return sources_for_draw(report_json, now_text)
 
 pub fn check_view(view_json: Text, operator_key_hex: Text, request_json: Text, entry_hash_hex: Text) -> Text:
     return problem_with_view(view_json, operator_key_hex, request_json, entry_hash_hex)

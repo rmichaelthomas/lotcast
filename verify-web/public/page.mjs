@@ -147,18 +147,19 @@ function showProgress(p, pending) {
   const mark = (id, done, now) => { const li = $(id); li.toggleAttribute('data-done', done); li.toggleAttribute('data-now', now); };
   mark('step-log', p.logged, !p.logged);
   mark('step-stamp', p.stamped, p.logged && !p.stamped);
-  mark('step-chance', p.done || (p.stamped && p.sourcesIn === 3), p.stamped && !p.done);
+  mark('step-chance', p.done || (p.stamped && p.sourcesIn === p.sourcesTotal), p.stamped && !p.done);
   mark('step-done', p.done, false);
   $('step-log').querySelector('p').textContent = p.logged && pending.index != null ? `Draw no. ${pending.index} in the public log` : 'In the public log';
   $('step-stamp').querySelector('p').textContent = p.stamped ? 'By outside services' : 'Waiting for outside services';
-  $('step-chance').querySelector('p').textContent = p.stamped ? `${p.sourcesIn} of ${p.sourcesTotal} random sources in` : 'Random sources';
+  const waitingOn = p.waitingOn?.length ? ` · waiting on ${p.waitingOn.join(' and ')}` : '';
+  $('step-chance').querySelector('p').textContent = p.stamped ? `${p.sourcesIn} of ${p.sourcesTotal} random sources in${waitingOn}` : 'Random sources';
 }
 
 function showWaiting(pending) {
   $('wait-note').textContent = '';
   setState('waiting');
   startClock(pending.startedAt);
-  showProgress({ logged: pending.index != null, stamped: false, sourcesIn: 0, sourcesTotal: 3, done: false }, pending);
+  showProgress({ logged: pending.index != null, stamped: false, sourcesIn: 0, sourcesTotal: 3, waitingOn: [], done: false }, pending);
 }
 
 // ---------------------------------------------------------------- the result

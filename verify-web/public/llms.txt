@@ -27,7 +27,7 @@ Verdicts: `verified`, `verified-pending-live` (one source needs a live check), `
 
 ## What it does not have yet
 
-One operator and no independent witnesses; no mirrors; no questions sealed until a chosen time; no signed asker identities; Marseille and Thoth tarot are refused until their odds are reviewed; the odds of the live methods are published and checked by exact counting but not yet independently audited. The random source CURBy-Q has been idle since August 2025.
+One operator and no independent witnesses; no mirrors; no questions sealed until a chosen time; no signed asker identities; Marseille and Thoth tarot are refused until their odds are reviewed; the odds of the live methods are published and checked by exact counting but not yet independently audited.
 
 ## Ways to use it
 
@@ -42,7 +42,7 @@ Browser: make a draw at https://lotcast.thomasbuild.workers.dev (choose I Ching 
 Base: https://lotcast.thomasbuild.workers.dev
 - GET /v1/traditions : traditions and methods with their exact odds and options
 - GET /v1/registry : the published position names (identifiers only)
-- GET /v1/sources : the random sources and their state. A draw that names no sources asks for drand-quicknet (always) and every fast beacon (nist-beacon-2, curby-rng) this report shows live; curby-q only when named
+- GET /v1/sources : the random sources and their state. A draw that names no sources asks for drand-quicknet (always) and every other beacon (nist-beacon-2, curby-rng) this report shows live
 - GET /v1/operator : the operator's public key
 - GET /v1/status : {"pending": N}, the draws not yet finished
 - POST /v1/draws : ask for a draw (build the request with the command line or MCP server, which keep the question local)

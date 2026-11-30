@@ -6,7 +6,7 @@ export const STEPS = 5000000; // the same budget the checker uses
 export const PENDING_KEY = 'lotcast:pending';
 export const LAST_KEY = 'lotcast:last';
 const WEEK = 7 * 24 * 60 * 60 * 1000;
-// What a draw asks for when the service's source report can't be read: drand and the fast beacons.
+// What a draw asks for when the service's source report can't be read: drand and the other beacons.
 export const STANDARD_SOURCES = ['curby-rng', 'drand-quicknet', 'nist-beacon-2'];
 const REPORT_TRIES = 6;
 const REPORT_PAUSE = 2000;
@@ -43,7 +43,7 @@ export const SOURCE_NAMES = { 'drand-quicknet': 'drand', 'nist-beacon-2': 'NIST'
 // once the anchor time has passed and the drand round is in, and names only what it is stuck on.
 const BEFORE_SOURCES = ['log', 'anchor', 'anchor-time', 'not-before', 'drand-quicknet'];
 
-// The sources a draw asks for: drand and every fast beacon the service reports publishing, by the
+// The sources a draw asks for: drand and every other beacon the service reports publishing, by the
 // same rule as the command line (draw_sources in Guion). A sleeping service answers with an old report
 // and wakes up, so a stale one is asked for again, a few times; with no recent report the standard
 // set is used. The choice is fixed in the logged request before any of its numbers exist.

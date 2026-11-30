@@ -121,7 +121,7 @@ pub fn compute_index(fetch: fn(Text, Text) -> Result[Bytes, StdError], proof_fn:
     let chain = drand_quicknet()
     let drand = drand_fn(drand_round_at(chain, t0) + 1)?
     var others: List[SourceResult] = []
-    for id in ["nist-beacon-2", "curby-rng", "curby-q"]:
+    for id in ["nist-beacon-2", "curby-rng"]:
         if wanted(request, id):
             set others = list_push(others, source_fn(id, t0)?)
         else:

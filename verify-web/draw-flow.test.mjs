@@ -119,10 +119,10 @@ test('polling reports progress then verifies', async () => {
   const seen = [];
   const out = await pollDraw(fixturePending(), deps, (p) => seen.push(p));
   assert.deepEqual(seen.map((p) => [p.logged, p.stamped, p.sourcesIn, p.done]), [
-    [false, false, 0, false], [true, false, 0, false], [true, true, 1, false], [true, true, 3, true],
+    [false, false, 0, false], [true, false, 0, false], [true, true, 1, false], [true, true, 2, true],
   ]);
   assert.equal(out.verdict.verdict, 'verified');
-  assert.equal(out.outcome.hexagram, 35);
+  assert.equal(out.outcome.hexagram, 28);
   assert.equal(deps.store.getItem(PENDING_KEY), null);
   assert.deepEqual(sleeps, [500, 2000, 2000]);
 });
@@ -331,7 +331,6 @@ const sourceReport = (checkedAt, nist) => ({
     { id: 'drand-quicknet', state: 'live' },
     { id: 'nist-beacon-2', state: nist },
     { id: 'curby-rng', state: 'live' },
-    { id: 'curby-q', state: 'live' },
   ],
 });
 

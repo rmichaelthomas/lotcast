@@ -185,68 +185,10 @@ pub fn resolve_curby_rng(t0: Int) -> Result[SourceResult, StdError]:
         set evidence = json_set(evidence, "next", record_json(next))
     return check_curby_rng(t0, evidence)
 
-fn q_row_of(r: TwineRecord) -> Result[QRow, StdError]:
-    let payload = json_get_safe(r.content, "payload")
-    if not is_ok(payload):
-        return Err(resolve_error("E_LOTCAST_FETCH", "a pulse has no payload"))
-    let stage = json_get_text_safe(unwrap(payload), "stage")
-    let round = json_get_int_safe(unwrap(payload), "round")
-    if not is_ok(stage) or not is_ok(round):
-        return Err(resolve_error("E_LOTCAST_FETCH", "a CURBy-Q pulse has no stage or round"))
-    return Ok(QRow(unwrap(stage), unwrap(round), twine_ms(r)?))
-
-pub fn resolve_curby_q(t0: Int) -> Result[SourceResult, StdError]:
-    let w = window_seconds("curby-q")?
-    let chain = twine_fetch_chain(curby_q_chain())?
-    let latest = twine_fetch_latest(curby_q_chain())?
-    let latest_ms = twine_ms(latest)?
-    if latest_ms <= t0 * 1000:
-        let now = now_seconds()
-        if now < t0 + w:
-            return Err(pending("curby-q", t0 + w))
-        return check_curby_q(t0, twine_live("curby-q", chain, latest, t0, now))
-    let before = twine_before(curby_q_chain(), twine_index(latest)?, t0)?
-    var pulses = json_array()
-    set pulses = json_push(pulses, record_json(before))
-    var rows: List[QRow] = [q_row_of(before)?]
-    var index = twine_index(before)?
-    var verdict = "incomplete"
-    var steps = 0
-    while verdict == "incomplete" and steps < 400:
-        set index = index + 1
-        let next = twine_fetch_pulse(curby_q_chain(), int_to_text(index))
-        if not is_ok(next):
-            let now = now_seconds()
-            if now < t0 + w:
-                return Err(pending("curby-q", t0 + w))
-            # A missing next pulse counts only when the chain's own latest pulse is the last one we hold:
-            # a network blip must not become a claim that the chain is idle.
-            let tip = twine_fetch_latest(curby_q_chain())?
-            if twine_index(tip)? != index - 1:
-                return Err(resolve_error("E_LOTCAST_FETCH", "the chain has pulses beyond the ones read"))
-            var stalled = json_object()
-            set stalled = json_set(stalled, "status", json_text("absent-live"))
-            set stalled = json_set(stalled, "chain", record_json(chain))
-            set stalled = json_set(stalled, "pulses", pulses)
-            set stalled = json_set(stalled, "checked_at", json_int(now))
-            return check_curby_q(t0, stalled)
-        set pulses = json_push(pulses, record_json(unwrap(next)))
-        set rows = list_push(rows, q_row_of(unwrap(next))?)
-        set verdict = q_classify(t0, w, rows)
-        set steps = steps + 1
-    var evidence = json_object()
-    set evidence = json_set(evidence, "chain", record_json(chain))
-    set evidence = json_set(evidence, "pulses", pulses)
-    if verdict == "present":
-        set evidence = json_set(evidence, "status", json_text("present"))
-    else:
-        set evidence = json_set(evidence, "status", json_text("absent-proven"))
-    return check_curby_q(t0, evidence)
-
-# The three non-drand sources in the fixed order, each resolved or marked not requested.
+# The two non-drand sources in the fixed order, each resolved or marked not requested.
 pub fn resolve_sources(requested: List[Text], t0: Int) -> Result[List[SourceResult], StdError]:
     var out: List[SourceResult] = []
-    for id in ["nist-beacon-2", "curby-rng", "curby-q"]:
+    for id in ["nist-beacon-2", "curby-rng"]:
         var wanted = false
         for r in requested:
             if r == id:
@@ -258,8 +200,6 @@ pub fn resolve_sources(requested: List[Text], t0: Int) -> Result[List[SourceResu
                 set out = list_push(out, resolve_nist(t0)?)
             if id == "curby-rng":
                 set out = list_push(out, resolve_curby_rng(t0)?)
-            if id == "curby-q":
-                set out = list_push(out, resolve_curby_q(t0)?)
     return Ok(out)
 
 # The live half of verified-pending-live: for each source the receipt marks absent-live or unreachable,
@@ -286,8 +226,6 @@ pub fn live_recheck(receipt: Json) -> Result[List[Text], StdError]:
             var now_result = resolve_nist(unwrap(t0))
             if unwrap(id) == "curby-rng":
                 set now_result = resolve_curby_rng(unwrap(t0))
-            if unwrap(id) == "curby-q":
-                set now_result = resolve_curby_q(unwrap(t0))
             if not is_ok(now_result):
                 return Err(unwrap_err_of(now_result))
             var still_absent = unwrap(now_result).status == "absent-live"

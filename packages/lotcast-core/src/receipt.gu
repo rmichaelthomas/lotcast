@@ -22,7 +22,7 @@ pub record Verdict:
     not_checked: List[Int]
 
 pub fn receipt_id() -> Text:
-    return "lotcast/receipt/v1"
+    return "lotcast/receipt/v2"
 
 pub fn sampler_id() -> Text:
     return "lotcast/sampler/v1"
@@ -40,9 +40,9 @@ pub fn invalid(step: Int, detail: Text) -> Verdict:
 fn unanchored() -> Verdict:
     return Verdict("verified-unanchored", 0, "The outcome follows from the request and a real drand round. This does not prove the request was fixed before that round existed: anyone can try requests until the outcome suits them, so do not treat this receipt as a fair draw. Steps 2 and 3 (the log and the timestamps) are not part of this receipt.", [2, 3])
 
-fn four_sources(drand_randomness: Bytes) -> List[SourceValue]:
+fn three_sources(drand_randomness: Bytes) -> List[SourceValue]:
     let nothing = bytes_from_ints([])
-    return [SourceValue("drand-quicknet", 1, drand_randomness), SourceValue("nist-beacon-2", 2, nothing), SourceValue("curby-rng", 2, nothing), SourceValue("curby-q", 2, nothing)]
+    return [SourceValue("drand-quicknet", 1, drand_randomness), SourceValue("nist-beacon-2", 2, nothing), SourceValue("curby-rng", 2, nothing)]
 
 pub fn mode_name(mode: Int) -> Text:
     if mode == 0:
@@ -112,7 +112,7 @@ pub fn build_receipt(request: DrawRequest, t0: Int, drand: DrandRound) -> Result
     if not checked:
         return Err(receipt_error("E_LOTCAST_ROUND", "the drand round does not verify"))
     let hash = entry_hash(request)?
-    let s = seed(hash, bytes_from_ints([]), four_sources(drand.randomness))?
+    let s = seed(hash, bytes_from_ints([]), three_sources(drand.randomness))?
     let outcome = run_method(stream_new(s, 64), request.tradition, request.method, request.options)?
     let request_json = request_to_json(request)
     var source = json_object()
@@ -328,7 +328,7 @@ fn verify_inner(receipt: Json, check_question: Bool, question: Text, salt: Bytes
                 return invalid(4, reason)
             Ok(ignored):
                 return invalid(4, "unreadable source")
-    let s = seed(unwrap(hash), bytes_from_ints([]), four_sources(unwrap(drand)))
+    let s = seed(unwrap(hash), bytes_from_ints([]), three_sources(unwrap(drand)))
     if not is_ok(s):
         return invalid(5, "the seed cannot be built")
     let claimed = json_get_safe(receipt, "outcome")

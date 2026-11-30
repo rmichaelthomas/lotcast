@@ -69,10 +69,10 @@ fn status_of(r: Result[DrawRequest, ApiError]) -> Int:
         Ok(ignored):
             return 0
 
-fn test_request_minimal_is_accepted_with_all_four_sources() -> Unit:
+fn test_request_minimal_is_accepted_with_the_three_sources() -> Unit:
     let r = unwrap(parse_draw_request(body_of(""), 1000))
     assert(r.tradition == "iching" and r.method == "coins")
-    assert(r.sources == ["curby-q", "curby-rng", "drand-quicknet", "nist-beacon-2"])
+    assert(r.sources == ["curby-rng", "drand-quicknet", "nist-beacon-2"])
     assert(r.not_before == 0 and r.question_mode == 0)
 
 fn test_request_unknown_method_is_e_request() -> Unit:
@@ -421,7 +421,7 @@ fn test_watcher_completes_a_drand_only_draw_once_the_round_exists() -> Unit:
     assert(store_has(w.store, "receipts/" + id + ".json"))
     assert(status_of_draw(w.store, id) == "complete")
     let receipt = unwrap(store_get_json(w.store, "receipts/" + id + ".json"))
-    assert(json_as_int(json_get(receipt, "others")) == 3)
+    assert(json_as_int(json_get(receipt, "others")) == 2)
 
 fn test_watcher_waits_for_a_future_not_before() -> Unit:
     let r = scheduled(32, 1795561000)
@@ -489,7 +489,6 @@ fn test_watcher_finishes_without_a_source_that_will_not_answer_and_marks_it_unre
     let receipt = unwrap(store_get_json(w.store, "receipts/" + id + ".json"))
     assert(json_as_text(json_get(receipt, "curby-rng")) == "unreachable")
     assert(json_as_text(json_get(receipt, "nist-beacon-2")) == "unreachable")
-    assert(json_as_text(json_get(receipt, "curby-q")) == "not-requested")
 
 fn test_watcher_never_gives_up_on_a_source_whose_window_is_still_open() -> Unit:
     let base = request_n(38)

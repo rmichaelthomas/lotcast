@@ -196,11 +196,9 @@ fn test_plan_draw_builds_the_body_and_the_hash_the_service_must_answer_with() ->
     assert(plan.entry_hash_hex == hex_encode(unwrap(entry_hash(local))))
     assert(plan.has_question == false and plan.wait_seconds == 180)
 
-fn test_plan_draw_default_is_the_three_live_sources_and_curby_q_is_opt_in() -> Unit:
+fn test_plan_draw_default_is_the_three_sources() -> Unit:
     let plan = unwrap(plan_draw(["iching", "yarrow"], nonce_of(1), nonce_of(2)))
     assert(json_get(unwrap(json_parse(plan.body)), "sources") == unwrap(json_parse("[\"curby-rng\",\"drand-quicknet\",\"nist-beacon-2\"]")))
-    let full = unwrap(plan_draw(["iching", "yarrow", "--sources", "curby-q,curby-rng,nist-beacon-2"], nonce_of(1), nonce_of(2)))
-    assert(json_len(json_get(unwrap(json_parse(full.body)), "sources")) == 4)
 
 fn test_plan_draw_keeps_the_question_out_of_the_body() -> Unit:
     let plan = unwrap(plan_draw(["tarot", "rws", "count=3", "--question", "will it rain", "--sources", "drand-quicknet"], nonce_of(1), nonce_of(2)))

@@ -47,7 +47,7 @@ test('a verified receipt is verified in the browser VM, well inside the step bud
 test('a receipt with an idle source is verified-pending-live and names it', async () => {
   const a = check(await readFile('fixtures/anchored-receipt-all-sources.json', 'utf8'));
   assert.equal(a.verdict, 'verified-pending-live');
-  assert.match(a.detail, /curby-q/);
+  assert.match(a.detail, /nist-beacon-2/);
   assert.ok(a.steps < STEPS / 10, `${a.steps} steps`);
 });
 

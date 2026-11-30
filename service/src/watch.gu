@@ -124,7 +124,7 @@ pub fn watch_once(store: Store, origin: Text, operator_key: Bytes, now: Int, dra
                             set drand = drand_cache[key]
                 var others: List[SourceResult] = []
                 if json_len(waiting) == 0:
-                    for sid in ["nist-beacon-2", "curby-rng", "curby-q"]:
+                    for sid in ["nist-beacon-2", "curby-rng"]:
                         if not wanted(request, sid):
                             set others = list_push(others, not_requested(sid))
                         else:

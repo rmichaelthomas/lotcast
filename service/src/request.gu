@@ -25,8 +25,9 @@ pub fn max_body_bytes() -> Int:
 pub fn max_not_before_days() -> Int:
     return 400
 
+# The sources a request may name, and the default when it names none.
 fn all_sources() -> List[Text]:
-    return ["curby-q", "curby-rng", "drand-quicknet", "nist-beacon-2"]
+    return ["curby-rng", "drand-quicknet", "nist-beacon-2"]
 
 fn allowed_keys() -> List[Text]:
     return ["tradition", "method", "options", "commitment", "sources", "not_before", "nonce"]

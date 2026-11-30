@@ -165,7 +165,7 @@ pub fn fetch_draw(server: Text, id: Text, key: Bytes, wait: Int, send: fn(Text, 
         return Err(doubt + ": do not trust this draw")
     return Ok(drawn_from(view, key, asked, question, salt))
 
-# The sources a draw asks for when none are named: drand and the fast beacons the service reports
+# The sources a draw asks for when none are named: drand and the other beacons the service reports
 # publishing (choose_sources). A sleeping service answers with an old report and wakes up, so a stale
 # one is asked for again, a few times, two seconds apart; with no recent report the standard set is used.
 pub fn chosen_sources(server: Text, send: fn(Text, Text, Text) -> Result[Reply, StdError], pause: fn(Int) -> Unit, now: fn() -> Int) -> List[Text]:

@@ -20,7 +20,7 @@ pub record DrawPlan:
     request_json: Text
 
 fn all_sources() -> List[Text]:
-    return ["curby-q", "curby-rng", "drand-quicknet", "nist-beacon-2"]
+    return ["curby-rng", "drand-quicknet", "nist-beacon-2"]
 
 fn known_source(id: Text) -> Bool:
     for k in all_sources():
@@ -36,8 +36,7 @@ fn split_option(arg: Text) -> List[Text]:
     return [text_slice(arg, 0, at), text_slice(arg, at + 1, len(arg))]
 
 # Sources from "a,b": every id known, drand-quicknet always present, sorted and unique. Without
-# --sources, `defaults`: drand and the fast beacons that are publishing (choose_sources in
-# lotcast-core). CURBy-Q is asked for only by name: its window is about 32 minutes.
+# --sources, `defaults`: drand and the beacons that are publishing (choose_sources in lotcast-core).
 fn parse_sources(arg: Text, given: Bool, defaults: List[Text]) -> Result[List[Text], Text]:
     if not given:
         return Ok(defaults)

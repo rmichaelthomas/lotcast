@@ -29,7 +29,7 @@ fn test_a_receipt_with_an_idle_source_is_pending_live_and_says_it_is_not_fully_c
     let a = answer(receipt("anchored-receipt-all-sources.json"), key("anchored-operator-key.hex"))
     assert(verdict_of(a) == "verified-pending-live")
     assert(text_find(json_as_text(json_get(a, "detail")), "live", 0) >= 0)
-    assert(text_find(json_as_text(json_get(a, "detail")), "curby-q", 0) >= 0)
+    assert(text_find(json_as_text(json_get(a, "detail")), "nist-beacon-2", 0) >= 0)
 
 fn test_a_changed_outcome_is_invalid_at_step_5() -> Unit:
     let original = receipt("anchored-receipt.json")

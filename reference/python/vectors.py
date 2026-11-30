@@ -41,11 +41,11 @@ def entry_hash(tradition, method, options, mode, commit, sources, not_before, no
 def question_commit(question: str, salt: bytes) -> bytes:
     return sha512(b"lotcast/question/v1" + lp(question.encode()) + lp(salt))
 
-SOURCE_ORDER = ["drand-quicknet", "nist-beacon-2", "curby-rng", "curby-q"]
+SOURCE_ORDER = ["drand-quicknet", "nist-beacon-2", "curby-rng"]
 
 def seed(entry_hash_: bytes, checkpoint_hash: bytes, sources: dict) -> bytes:
     """sources: id -> (status, value); status 1 present, 0 absent, 2 not requested."""
-    body = b"lotcast/seed/v1" + lp(entry_hash_) + lp(checkpoint_hash)
+    body = b"lotcast/seed/v2" + lp(entry_hash_) + lp(checkpoint_hash)
     for sid in SOURCE_ORDER:
         status, value = sources[sid]
         body += lp(sid.encode()) + u8(status) + lp(value)
@@ -119,7 +119,7 @@ if __name__ == "__main__":
     hb = entry_hash("tarot", "rws", {"reversals": "true", "count": "3"}, 0, b"", ["drand-quicknet"], 1795000000, bytes([9]) * 32, b"")
     print("entry A:", ha.hex())
     print("entry B:", hb.hex())
-    drand_only = {"drand-quicknet": (1, bytes([0xAA]) * 32), "nist-beacon-2": (2, b""), "curby-rng": (2, b""), "curby-q": (2, b"")}
+    drand_only = {"drand-quicknet": (1, bytes([0xAA]) * 32), "nist-beacon-2": (2, b""), "curby-rng": (2, b"")}
     print("seed A unanchored:", seed(ha, b"", drand_only).hex())
     cp = sha512(b"checkpoint")
     print("seed A anchored:", seed(ha, cp, drand_only).hex())

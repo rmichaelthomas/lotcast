@@ -32,7 +32,7 @@ Lotcast makes rigging visible. If a draw doesn't check out, the receipt says so,
 - You are **not** trusting Lotcast's word that the draw was fair. The receipt proves the order of events and the calculation.
 - You **are** trusting one thing: that the signed log belongs to the Lotcast operator, whose public key is published above and in several places, so you don't have to take the server's word for its own key.
 - Lotcast has **one operator and no independent witnesses yet.** You are relying on the public log and the outside timestamps to show the order of events, not on a second party keeping watch.
-- If a random source won't answer at all, Lotcast keeps trying until ten minutes after that source's window closes, then finishes the draw without it. The receipt names the source as unreachable and is marked "not fully checked". The `--live` check then asks that source directly. If it turns out the source did have a number for your draw, the receipt fails. So Lotcast can't leave out a number it didn't like and get away with it.
+- If a random source won't answer at all, Lotcast keeps trying until one minute after that source's window closes, then finishes the draw without it. The receipt names the source as unreachable and is marked "not fully checked". The `--live` check then asks that source directly. If it turns out the source did have a number for your draw, the receipt fails. So Lotcast can't leave out a number it didn't like and get away with it.
 
 ---
 

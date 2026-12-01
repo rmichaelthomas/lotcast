@@ -17,10 +17,11 @@ pub fn window_seconds(id: Text) -> Result[Int, StdError]:
     return Err(window_error("no window is defined for " + id))
 
 # How long past a source's window the service keeps trying a source that will not answer before it
-# finishes the draw without it, marked unreachable. Ten minutes rides out a blip; a real outage then
-# leaves a receipt that owes a live check instead of a draw that never finishes.
+# finishes the draw without it, marked unreachable. One minute rides out a blip without making the
+# visitor wait; a real outage then leaves a receipt that owes a live check instead of a draw that
+# never finishes. (It was ten minutes, which made one broken source cost every draw ten minutes.)
 pub fn unreachable_grace_seconds() -> Int:
-    return 600
+    return 60
 
 fn all_digits(text: Text, start: Int, count: Int) -> Bool:
     var index = 0

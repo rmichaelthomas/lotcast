@@ -5,3 +5,4 @@ __pycache__/
 *.pyc
 .guion/
 .guion-tmp/
+.DS_Store

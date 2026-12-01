@@ -292,7 +292,8 @@ $('draw-again').addEventListener('click', () => { forgetLast(store); lastDraw = 
 $('forget').addEventListener('click', () => { forgetLast(store); lastDraw = null; $('draw-note').textContent = ''; setState('draw'); });
 
 // The draw that finished last on this device, shown again after a reload. The check is run again
-// rather than trusting the stored verdict.
+// rather than trusting the stored verdict. A kept draw that no longer checks (most often one made
+// before a format change) is cleared quietly: the visitor came to ask a question, not to audit it.
 async function showKept(last) {
   const { vm } = await start();
   await keyReady;
@@ -300,7 +301,6 @@ async function showKept(last) {
   const verdict = key === '' ? last.verdict : JSON.parse(vm('verify_draw', [JSON.stringify(last.receipt), key, last.question, last.salt_hex]));
   if (verdict.verdict === 'invalid' || verdict.verdict === 'unreadable') {
     forgetLast(store);
-    $('draw-note').textContent = `Do not trust this draw: ${verdict.detail}`;
     setState('draw');
     return;
   }

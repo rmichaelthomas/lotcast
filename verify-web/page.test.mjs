@@ -109,3 +109,11 @@ test('the page has its own favicon, so browsers do not ask the server for /favic
   assert.doesNotMatch(link[1], /^(https?:)?\/\//);
   await readFile(new URL(link[1], 'file://' + process.cwd() + '/public/'));
 });
+
+test('the page has PNG icons for browsers and phones that do not use the SVG one', async () => {
+  for (const [rel, file] of [['icon', 'favicon-48.png'], ['apple-touch-icon', 'apple-touch-icon.png']]) {
+    assert.match(html, new RegExp(`<link rel="${rel}" href="${file.replace('.', '\\.')}"`));
+    const png = await readFile(new URL(file, 'file://' + process.cwd() + '/public/'));
+    assert.equal(png.subarray(1, 4).toString(), 'PNG');
+  }
+});

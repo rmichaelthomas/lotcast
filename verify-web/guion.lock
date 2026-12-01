@@ -45,7 +45,7 @@ exports = [
     "src/receipt.gu",
     "src/anchored.gu",
 ]
-sha256 = "e98777f655968b1ebf0ffbb8c8b743ab2733de6c400b9f2e71bf4bef02da3b42"
+sha256 = "195b7ead40415f75cb9185cb1af2f2445f87d195dce3eed16f10f810fc7b5d36"
 source = "../packages/lotcast-core"
 source_kind = "path"
 version = "0.1.0"

@@ -958,7 +958,7 @@ fn test_an_unreachable_source_owes_a_live_check_and_says_it_could_not_be_reached
     assert(not text_contains_word(v.detail, "had no pulse"))
 
 fn test_an_unreachable_claim_made_before_the_grace_period_ends_fails_at_step_four() -> Unit:
-    assert_invalid_at(verdict_of(with_unreachable_nist(all_t0() + 180 + 599)), 4)
+    assert_invalid_at(verdict_of(with_unreachable_nist(all_t0() + 180 + 59)), 4)
 
 fn test_an_unreachable_source_counts_as_empty_in_the_seed() -> Unit:
     let gone = unreachable("nist-beacon-2", 100, "down")
@@ -967,12 +967,12 @@ fn test_an_unreachable_source_counts_as_empty_in_the_seed() -> Unit:
 
 fn test_each_source_check_accepts_unreachable_only_after_window_and_grace() -> Unit:
     let t0 = 1795556000
-    let nist = unreachable("nist-beacon-2", t0 + 780, "down").evidence
+    let nist = unreachable("nist-beacon-2", t0 + 240, "down").evidence
     assert(unwrap(check_nist(t0, nist)).status == "unreachable")
-    assert(not is_ok(check_nist(t0, json_set(nist, "checked_at", json_int(t0 + 779)))))
-    let rng = unreachable("curby-rng", t0 + 780, "down").evidence
+    assert(not is_ok(check_nist(t0, json_set(nist, "checked_at", json_int(t0 + 239)))))
+    let rng = unreachable("curby-rng", t0 + 240, "down").evidence
     assert(unwrap(check_curby_rng(t0, rng)).status == "unreachable")
-    assert(not is_ok(check_curby_rng(t0, json_set(rng, "checked_at", json_int(t0 + 779)))))
+    assert(not is_ok(check_curby_rng(t0, json_set(rng, "checked_at", json_int(t0 + 239)))))
     assert(not is_ok(check_nist(t0, json_set(json_object(), "status", json_text("unreachable")))))
 
 fn test_only_a_hidden_pulse_makes_a_failed_live_check_count_against_the_receipt() -> Unit:
